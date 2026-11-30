@@ -4,31 +4,30 @@ import { Badge } from "@/components/ui/badge";
 
 export default function Home() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-neutral-50 px-6">
-      <div className="flex max-w-xl flex-col items-center gap-6 text-center">
-
+    <main className="content-shell section-space flex min-h-svh items-center justify-center">
+      <div className="flex w-full max-w-2xl flex-col items-center gap-5 rounded-xl border border-border bg-card px-4 py-10 text-center text-card-foreground shadow-xs sm:px-12 sm:py-14">
         {/* Temporary brand icon */}
-        <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-neutral-900 text-white">
-          <ShoppingBag size={36} strokeWidth={1.5} />
+        <div className="grid size-16 place-items-center rounded-xl bg-primary text-primary-foreground">
+          <ShoppingBag aria-hidden="true" size={32} strokeWidth={1.5} />
         </div>
 
         {/* Development status */}
-        <Badge variant="outline" className="text-neutral-600">
+        <Badge variant="outline" className="h-auto bg-accent px-3 py-1 text-accent-foreground">
           Bald verfügbar
         </Badge>
 
         {/* Brand name */}
-        <h1 className="text-6xl font-bold tracking-[0.15em] text-neutral-900 sm:text-8xl">
+        <h1 className="text-5xl font-bold tracking-[0.1em] text-primary sm:text-7xl">
           SAJED
         </h1>
 
         {/* Slogan */}
-        <h2 className="text-xl font-medium text-neutral-800">
+        <h2 className="text-xl leading-snug font-semibold">
           Entdecke deinen Alltag neu.
         </h2>
 
         {/* Description */}
-        <p className="max-w-md text-base leading-relaxed text-neutral-500">
+        <p className="max-w-sm text-base leading-relaxed text-muted-foreground">
           Praktische Produkte, moderne Accessoires und
           besondere Ideen für deinen Alltag.
         </p>
@@ -37,17 +36,16 @@ export default function Home() {
         <Button
           size="lg"
           disabled
-          className="mt-2 bg-neutral-900 text-white"
+          className="mt-1 h-11 gap-2 px-4 disabled:border-border disabled:bg-secondary disabled:text-secondary-foreground disabled:opacity-100"
         >
           Jetzt entdecken
-          <ArrowRight size={18} />
+          <ArrowRight aria-hidden="true" size={18} />
         </Button>
 
         {/* Development footer */}
-        <p className="mt-8 text-xs text-neutral-400">
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
           SAJED — Online-Shop in Entwicklung
         </p>
-
       </div>
     </main>
   );
