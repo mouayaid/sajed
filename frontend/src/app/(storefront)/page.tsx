@@ -6,8 +6,8 @@ import { storeConfig } from "@/config/store";
 
 export default function Home() {
   return (
-    <Container as="main" className="section-space flex min-h-svh items-center justify-center">
-      <div className="flex w-full max-w-2xl flex-col items-center gap-5 rounded-xl border border-border bg-card px-4 py-10 text-center text-card-foreground shadow-xs sm:px-12 sm:py-14">
+    <Container as="main" className="flex flex-1 items-center justify-center py-5 sm:py-6">
+      <div className="flex w-full max-w-2xl flex-col items-center gap-3 rounded-xl border border-border bg-card px-4 py-6 text-center text-card-foreground shadow-xs sm:gap-5 sm:px-12 sm:py-10">
         {/* Temporary brand icon */}
         <div className="grid size-16 place-items-center rounded-xl bg-primary text-primary-foreground">
           <ShoppingBag aria-hidden="true" size={32} strokeWidth={1.5} />

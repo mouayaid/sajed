@@ -4,17 +4,19 @@ export type NavigationEntry = Readonly<{
   status: "available" | "planned";
 }>;
 
-export const storefrontNavigation = [
-  { label: "Startseite", href: "/", status: "available" },
-  { label: "Alle Produkte", href: "/produkte", status: "planned" },
-  { label: "Kategorien", href: "/kategorien", status: "planned" },
-  { label: "Neuheiten", href: "/neuheiten", status: "planned" },
-  { label: "Bestseller", href: "/bestseller", status: "planned" },
-  { label: "Angebote", href: "/angebote", status: "planned" },
-  { label: "Warenkorb", href: "/warenkorb", status: "planned" },
-  { label: "Mein Konto", href: "/konto", status: "planned" },
-  { label: "Kontakt", href: "/kontakt", status: "planned" },
-] as const satisfies readonly NavigationEntry[];
+export const storefrontRoutes = {
+  home: { label: "Startseite", href: "/", status: "available" },
+  products: { label: "Alle Produkte", href: "/produkte", status: "planned" },
+  categories: { label: "Kategorien", href: "/kategorien", status: "planned" },
+  newArrivals: { label: "Neuheiten", href: "/neuheiten", status: "planned" },
+  bestsellers: { label: "Bestseller", href: "/bestseller", status: "planned" },
+  offers: { label: "Angebote", href: "/angebote", status: "planned" },
+  cart: { label: "Warenkorb", href: "/warenkorb", status: "planned" },
+  account: { label: "Mein Konto", href: "/konto", status: "planned" },
+  contact: { label: "Kontakt", href: "/kontakt", status: "planned" },
+} as const satisfies Record<string, NavigationEntry>;
+
+export const storefrontNavigation: readonly NavigationEntry[] = Object.values(storefrontRoutes);
 
 export const legalNavigation = [
   { label: "Impressum", href: "/impressum", status: "planned" },
