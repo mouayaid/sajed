@@ -136,7 +136,6 @@
 
 @utility content-shell {
   width: 100%;
-  max-width: 1440px;
   margin-inline: auto;
   padding-inline: clamp(1rem, 4vw, 3rem);
 }

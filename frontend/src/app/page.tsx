@@ -1,10 +1,12 @@
 import { ShoppingBag, ArrowRight } from "lucide-react";
+import { Container } from "@/components/layout/container";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { storeConfig } from "@/config/store";
 
 export default function Home() {
   return (
-    <main className="content-shell section-space flex min-h-svh items-center justify-center">
+    <Container as="main" className="section-space flex min-h-svh items-center justify-center">
       <div className="flex w-full max-w-2xl flex-col items-center gap-5 rounded-xl border border-border bg-card px-4 py-10 text-center text-card-foreground shadow-xs sm:px-12 sm:py-14">
         {/* Temporary brand icon */}
         <div className="grid size-16 place-items-center rounded-xl bg-primary text-primary-foreground">
@@ -18,12 +20,12 @@ export default function Home() {
 
         {/* Brand name */}
         <h1 className="text-5xl font-bold tracking-[0.1em] text-primary sm:text-7xl">
-          SAJED
+          {storeConfig.name}
         </h1>
 
         {/* Slogan */}
         <h2 className="text-xl leading-snug font-semibold">
-          Entdecke deinen Alltag neu.
+          {storeConfig.slogan}
         </h2>
 
         {/* Description */}
@@ -44,9 +46,9 @@ export default function Home() {
 
         {/* Development footer */}
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          SAJED — Online-Shop in Entwicklung
+          {storeConfig.name} — Online-Shop in Entwicklung
         </p>
       </div>
-    </main>
+    </Container>
   );
 }

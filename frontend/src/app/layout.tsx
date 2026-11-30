@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
+import { storeConfig } from "@/config/store";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -16,18 +17,17 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "SAJED | Dein Online-Shop",
-    template: "%s | SAJED",
+    default: `${storeConfig.name} | Dein Online-Shop`,
+    template: `%s | ${storeConfig.name}`,
   },
-  description:
-    "Entdecke praktische, stilvolle und erschwingliche Produkte für deinen Alltag bei SAJED.",
-  applicationName: "SAJED",
+  description: storeConfig.description,
+  applicationName: storeConfig.name,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="de"
+      lang={storeConfig.language}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans">
