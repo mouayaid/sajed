@@ -1,0 +1,34 @@
+import { cn } from "@/lib/utils";
+import type { Category } from "@/types/category";
+import type { Product } from "@/types/product";
+import { ProductCard } from "./product-card";
+
+type ProductGridProps = {
+  products: readonly Product[];
+  categories?: readonly Category[];
+  className?: string;
+};
+
+const gridImageSizes = "(min-width: 1440px) 336px, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, (min-width: 360px) 50vw, 100vw";
+
+export function ProductGrid({ products, categories = [], className }: ProductGridProps) {
+  if (products.length === 0) {
+    return (
+      <p className={cn("rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground", className)}>
+        Keine Produkte gefunden.
+      </p>
+    );
+  }
+
+  const categoryById = new Map(categories.map((category) => [category.id, category]));
+
+  return (
+    <ul role="list" className={cn("grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5", className)}>
+      {products.map((product) => (
+        <li key={product.id} className="min-w-0">
+          <ProductCard product={product} primaryCategory={categoryById.get(product.categoryIds[0])} imageSizes={gridImageSizes} />
+        </li>
+      ))}
+    </ul>
+  );
+}
