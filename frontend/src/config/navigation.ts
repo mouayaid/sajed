@@ -18,10 +18,12 @@ export const storefrontRoutes = {
 
 export const storefrontNavigation: readonly NavigationEntry[] = Object.values(storefrontRoutes);
 
-export const legalNavigation = [
-  { label: "Impressum", href: "/impressum", status: "planned" },
-  { label: "Datenschutz", href: "/datenschutz", status: "planned" },
-  { label: "AGB", href: "/agb", status: "planned" },
-  { label: "Widerrufsrecht", href: "/widerruf", status: "planned" },
-  { label: "Versand & Zahlung", href: "/versand-zahlung", status: "planned" },
-] as const satisfies readonly NavigationEntry[];
+export const legalRoutes = {
+  imprint: { label: "Impressum", href: "/impressum", status: "planned" },
+  privacy: { label: "Datenschutz", href: "/datenschutz", status: "planned" },
+  terms: { label: "AGB", href: "/agb", status: "planned" },
+  withdrawal: { label: "Widerrufsrecht", href: "/widerruf", status: "planned" },
+  shippingPayment: { label: "Versand & Zahlung", href: "/versand-zahlung", status: "planned" },
+} as const satisfies Record<string, NavigationEntry>;
+
+export const legalNavigation: readonly NavigationEntry[] = Object.values(legalRoutes);

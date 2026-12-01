@@ -22,7 +22,7 @@ export default async function Home() {
     .slice(0, collectionSize);
 
   return (
-    <main>
+    <>
       <HeroSection />
       <Container className="space-y-9 pb-10 sm:space-y-12 sm:pb-12 lg:space-y-14 lg:pb-16">
         <CategoriesSection categories={rootCategories} />
@@ -30,6 +30,6 @@ export default async function Home() {
         <LifestyleBanner />
         <FeaturedProductsSection products={featured} categories={categories} />
       </Container>
-    </main>
+    </>
   );
 }
