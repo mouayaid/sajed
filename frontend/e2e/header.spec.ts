@@ -89,7 +89,8 @@ test.describe('SAJED header', () => {
     const navigation = header.getByRole('navigation', { name: storefrontText.header.navigation });
 
     await expect(navigation.getByRole('link', { name: storefrontText.header.home })).toHaveAttribute('href', '/');
-    await expect(navigation.getByRole('button', { name: storefrontText.menu.products })).toBeDisabled();
+    await expect(navigation.getByRole('link', { name: storefrontText.header.home })).toHaveAttribute('aria-current', 'page');
+    await expect(navigation.getByRole('link', { name: storefrontText.menu.products })).toHaveAttribute('href', '/produkte');
     await expect(header.getByRole('button', { name: storefrontText.menu.open })).toBeHidden();
   });
 });

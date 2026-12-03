@@ -39,6 +39,25 @@ export const storefrontText = {
 
   skipLink: "Zum Hauptinhalt springen",
 
+  catalogue: {
+    heading: "Alle Produkte",
+    description: "Entdecke unser vielfältiges Sortiment und finde passende Produkte für deinen Alltag.",
+    metaDescription: "Entdecke das vielfältige Produktsortiment von SAJED für Haushalt, Freizeit, Mode, Zubehör und deinen Alltag.",
+    firstTitle: "Alle Produkte | SAJED",
+    secondTitle: "Alle Produkte – Seite 2 | SAJED",
+    breadcrumb: "Brotkrumennavigation",
+    breadcrumbCurrent: "Produkte",
+    total: "24 Produkte",
+    pagination: "Seitennavigation",
+    previous: "Zurück",
+    next: "Weiter",
+    firstPage: "Seite 1",
+    secondPage: "Seite 2",
+    firstProductOnSecondPage: "Induktive Ladestation",
+    lastProductOnSecondPage: "Keramik-Tasse",
+    keramikTassePrice: "Ab 12,90\u00a0€",
+  },
+
   menu: {
     open: "Menü öffnen",
     close: "Menü schließen",
@@ -56,7 +75,7 @@ export const storefrontText = {
     newArrivals: "Neuheiten auf der Startseite",
     marketLabel: "Shopregion, Sprache und Währung",
     market: ["Deutschland", "Deutsch", "EUR"],
-    plannedDiscover: ["Alle Produkte", "Bestseller", "Angebote"],
+    plannedDiscover: ["Bestseller", "Angebote"],
     plannedService: ["Kontakt", "Mein Konto", "Warenkorb", "Versand & Zahlung"],
     plannedLegal: ["Impressum", "Datenschutz", "AGB", "Widerrufsrecht"],
   },

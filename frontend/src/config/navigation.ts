@@ -6,7 +6,7 @@ export type NavigationEntry = Readonly<{
 
 export const storefrontRoutes = {
   home: { label: "Startseite", href: "/", status: "available" },
-  products: { label: "Alle Produkte", href: "/produkte", status: "planned" },
+  products: { label: "Alle Produkte", href: "/produkte", status: "available" },
   categories: { label: "Kategorien", href: "/kategorien", status: "planned" },
   newArrivals: { label: "Neuheiten", href: "/neuheiten", status: "planned" },
   bestsellers: { label: "Bestseller", href: "/bestseller", status: "planned" },

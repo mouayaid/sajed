@@ -3,6 +3,7 @@ import Link from "next/link";
 import { legalRoutes, storefrontRoutes, type NavigationEntry } from "@/config/navigation";
 import { storeConfig } from "@/config/store";
 import { Container } from "./container";
+import { CurrentPageLink } from "./current-page-link";
 import { StoreLogo } from "./store-logo";
 
 type FooterEntry = NavigationEntry & { homeSection?: `#${string}` };
@@ -43,26 +44,29 @@ async function getCopyrightYear() {
 }
 
 function FooterDestination({ entry }: { entry: FooterEntry }) {
-  const homeSection = entry.status === "planned" ? entry.homeSection : undefined;
-  const href = homeSection ? `${storefrontRoutes.home.href}${homeSection}` : entry.status === "available" ? entry.href : null;
+  const linkClassName = "inline-block rounded-sm py-1 underline decoration-primary-foreground/50 underline-offset-4 hover:decoration-primary-foreground";
 
-  if (!href) {
+  if (entry.status === "available") {
     return (
-      <span className="block py-1 text-primary-foreground/75">
+      <CurrentPageLink href={entry.href} className={linkClassName}>
         {entry.label}
-        <span className="sr-only"> – in Vorbereitung</span>
-      </span>
+      </CurrentPageLink>
+    );
+  }
+
+  if (entry.homeSection) {
+    return (
+      <Link href={`${storefrontRoutes.home.href}${entry.homeSection}`} className={linkClassName}>
+        {entry.label}<span className="sr-only"> auf der Startseite</span>
+      </Link>
     );
   }
 
   return (
-    <Link
-      href={href}
-      className="inline-block rounded-sm py-1 underline decoration-primary-foreground/50 underline-offset-4 hover:decoration-primary-foreground"
-    >
+    <span className="block py-1 text-primary-foreground/75">
       {entry.label}
-      {homeSection && <span className="sr-only"> auf der Startseite</span>}
-    </Link>
+      <span className="sr-only"> – in Vorbereitung</span>
+    </span>
   );
 }
 

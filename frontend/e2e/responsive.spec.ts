@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { storefrontText } from './constants/storefront-text';
 
-const { header, hero, menu, sections, footer } = storefrontText;
+const { catalogue, header, hero, menu, sections, footer } = storefrontText;
 const viewports = [
   [320, 568], [360, 800], [375, 667], [390, 844], [414, 896],
   [768, 1024], [820, 1180], [1024, 768], [1280, 800], [1440, 900], [1920, 1080],
@@ -138,4 +138,85 @@ test('closes the drawer when crossing from 1023 to 1024 CSS pixels', async ({ pa
   await page.setViewportSize({ width: 1023, height: 768 });
   await expect(trigger).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
+for (const [width, height] of viewports.filter(([width]) => width !== 360 && width !== 414)) {
+  test(`lays out the catalogue at ${width} × ${height} CSS pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/produkte');
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+    const main = page.getByRole('main');
+    const cards = main.getByRole('article');
+    const pagination = main.getByRole('navigation', { name: catalogue.pagination });
+    const desktop = width >= 1024;
+    await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(cards).toHaveCount(12);
+    expect(await firstRowColumns(cards)).toBe(desktop ? 4 : width >= 768 ? 3 : width >= 360 ? 2 : 1);
+
+    const navigation = page.getByRole('navigation', { name: header.navigation });
+    const drawer = page.getByRole('button', { name: menu.open });
+    if (desktop) {
+      await expect(navigation.getByRole('link', { name: menu.products })).toHaveAttribute('aria-current', 'page');
+      await expect(drawer).toBeHidden();
+    } else {
+      await expect(navigation).toBeHidden();
+      await expect(drawer).toBeVisible();
+    }
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: menu.products })).toBeVisible();
+
+    for (const link of await pagination.getByRole('link').all()) {
+      const box = (await link.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+
+    const layout = await main.evaluate((element) => {
+      const viewport = document.documentElement.clientWidth;
+      const content = document.documentElement.scrollWidth;
+      const wrapperWidth = element.querySelector('.content-shell')!.getBoundingClientRect().width;
+      const clipped = [...element.querySelectorAll<HTMLElement>('h1, h2, p, a, button')]
+        .filter((item) => item.clientWidth && item.scrollWidth > item.clientWidth + 2)
+        .map((item) => item.textContent);
+      const cardHeights = [...element.querySelectorAll('article')].map((item) => {
+        const { top, bottom } = item.getBoundingClientRect();
+        return { top, bottom };
+      });
+      return { viewport, content, wrapperWidth, clipped, cardHeights };
+    });
+    expect(layout.content).toBeLessThanOrEqual(layout.viewport + 1);
+    expect(layout.wrapperWidth).toBeCloseTo(Math.min(layout.viewport, 1440), 0);
+    expect(layout.clipped).toEqual([]);
+    for (const card of layout.cardHeights) {
+      const row = layout.cardHeights.filter(({ top }) => Math.abs(top - card.top) < 1);
+      expect(Math.max(...row.map(({ bottom }) => bottom)) - Math.min(...row.map(({ bottom }) => bottom))).toBeLessThan(1);
+    }
+  });
+}
+
+test('uses the skip link and reaches pagination in keyboard order with visible focus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/produkte');
+  await page.keyboard.press('Tab');
+  const skipLink = page.getByRole('link', { name: storefrontText.skipLink });
+  await expect(skipLink).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  const main = page.getByRole('main');
+  const breadcrumb = main.getByRole('navigation', { name: catalogue.breadcrumb });
+  const pagination = main.getByRole('navigation', { name: catalogue.pagination });
+  await expect(main).toBeFocused();
+  await expect(pagination).toBeVisible();
+
+  const next = pagination.getByRole('link', { name: catalogue.next });
+  for (const link of [breadcrumb.getByRole('link', { name: header.home }), pagination.getByRole('link', { name: catalogue.secondPage }), next]) {
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+  }
+  expect(await next.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe('none');
+  expect(await next.evaluate((element) => Number.parseFloat(getComputedStyle(element).transitionDuration))).toBeLessThan(0.001);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/produkte?page=2');
+  await expect(pagination.locator('[aria-current="page"]')).toHaveText(catalogue.secondPage);
 });

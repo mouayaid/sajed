@@ -1,6 +1,6 @@
 # SAJED
 
-SAJED is an e-commerce platform under active development for the German market. It is designed as a stock-based, single-vendor shop spanning multiple product categories, with a German-language storefront. The storefront foundation is implemented and uses a typed mock catalogue. The backend, database, and deployment infrastructure are planned.
+SAJED is an e-commerce platform under active development for the German market. It is designed as a stock-based, single-vendor shop spanning multiple product categories, with a German-language storefront. The storefront and paginated product listing use a typed mock catalogue. The backend, database, and deployment infrastructure are planned.
 
 ## Implemented storefront
 
@@ -8,6 +8,7 @@ SAJED is an e-commerce platform under active development for the German market. 
 - Sand & Olive design system with shared colors, typography, and UI primitives.
 - Desktop navigation and a mobile drawer with keyboard focus management and Escape handling.
 - Typed mock products and categories, with variant stock, euro pricing, filtering, sorting, and pagination in the catalogue service.
+- Server-rendered product listing at `/produkte`, with URL-based pagination and catalogue links in the desktop navigation, mobile drawer, and footer.
 - Reusable product and category cards, grids, and supporting price and availability components.
 - Accessibility features including semantic landmarks, a keyboard skip link, labelled controls, and an accessible modal drawer.
 - Automated catalogue and browser regression tests, including responsive layout and keyboard interaction coverage.
@@ -23,12 +24,13 @@ Search submission, shopping actions, and several planned navigation destinations
 
 ## Architecture
 
-The App Router storefront layout supplies the header, main landmark, and footer. The home page is a Server Component and reads typed fixtures through the server-only catalogue service. Client components handle interactive controls such as the mobile drawer.
+The App Router storefront layout supplies the header, main landmark, and footer. The home page and product listing use Server Components and read typed fixtures through the server-only catalogue service. Client components handle interactive controls such as the mobile drawer.
 
 ```mermaid
 flowchart LR
     subgraph Current[Implemented storefront]
         Home[Next.js homepage] --> Catalogue[Server-only catalogue service]
+        Listing[Product listing] --> Catalogue
         Catalogue --> Fixtures[Typed mock fixtures]
     end
 
@@ -92,7 +94,7 @@ Task 10 recorded passing lint, type checking, and a production build, as well as
 ## Development roadmap
 
 1. Define the catalogue and inventory API contracts, then establish the ASP.NET Core and PostgreSQL foundation.
-2. Connect the storefront to the API and implement catalogue browsing, search, and product detail pages.
+2. Connect the storefront to the API and extend the catalogue with categories, filtering, search, and product detail pages.
 3. Build account, basket, checkout, payment, and order flows.
 4. Add Docker-based development infrastructure and GitHub Actions validation, then prepare deployment and operational checks.
 
