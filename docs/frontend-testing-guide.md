@@ -18,12 +18,13 @@ Run the following commands from `frontend/`.
 
 | Command | What it runs |
 | --- | --- |
-| `npm run test:catalogue` | Existing Node test suite for mock catalogue data, inventory, pricing, queries, and pagination |
+| `npm run test:catalogue` | Node test suite for mock catalogue data, inventory, pricing, queries, pagination, and page URL normalization |
 | `npm run test:e2e` | Full browser regression suite |
 | `npm run test:e2e:chromium` | Desktop Chromium project, including the responsive matrix |
 | `npm run test:e2e -- e2e/header.spec.ts --project=firefox` | One spec in desktop Firefox |
 | `npm run test:e2e -- -g "locks background scrolling" --project=mobile-safari` | A single named test in iPhone 12 WebKit emulation |
-| `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium` | The 11 requested CSS viewport sizes and the 1023–1024 px transition |
+| `npm run test:e2e -- e2e/catalogue.spec.ts` | Catalogue route, pagination, navigation, and product cards across browser projects |
+| `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium` | Homepage and catalogue viewport checks, the 1023–1024 px transition, and catalogue keyboard traversal |
 | `npm run test:e2e -- --list` | Project and test inventory without launching browsers |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Next.js route type generation followed by TypeScript checking |
@@ -32,6 +33,12 @@ Run the following commands from `frontend/`.
 Project names are `chromium`, `firefox`, `webkit`, `mobile-chrome` (Pixel 5), and `mobile-safari` (iPhone 12). Browser contexts use `de-DE` and `Europe/Berlin`. Desktop contexts resize to a tablet width for drawer and keyboard tests. Mobile projects keep their emulated device settings for mobile behavior and skip the two keyboard-only traversal tests. The responsive matrix varies CSS viewport width in desktop Chromium. [Playwright projects](https://playwright.dev/docs/test-projects)
 
 WebKit link traversal can depend on the host's keyboard settings. Its skip-link test focuses the link directly before pressing Enter. Its drawer test checks that Tab keeps focus inside the dialog and that Escape restores focus. Chromium and Firefox also assert the exact traversal order. [Playwright WebKit keyboard discussion](https://github.com/microsoft/playwright/issues/5609)
+
+## Catalogue route behavior
+
+`/produkte` serves the first page. `?page=2` serves the next 12 published products, with the newest products first and slug order breaking date ties. The summary counts the full collection, including sold-out items. The route redirects explicit `page=1`, invalid or repeated values, and pages past the end to the clean first-page URL. Page values must be positive safe integers in plain decimal notation. Other query keys and repeated values are carried through redirects and page links for future catalogue controls.
+
+With the current in-memory service, the loading message covers request-time streaming and should be brief. The empty state renders when the service has zero published products. An unexpected exception reaches the route's German error boundary and retry control. Once a remote API is connected, exercise delayed responses, timeouts, server failures, and retry recovery through the UI as well as the successful empty response.
 
 ## Start the correct server and avoid port conflicts
 

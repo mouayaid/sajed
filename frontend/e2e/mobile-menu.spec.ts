@@ -28,7 +28,7 @@ test('opens an accessible drawer and closes it with the close button', async ({ 
   await expect(dialog).toHaveAccessibleDescription(hero.heading);
   const navigation = dialog.getByRole('navigation', { name: menu.navigation, exact: true });
   await expect(navigation.getByRole('link', { name: header.home, exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(navigation.getByRole('button', { name: menu.products, exact: true })).toBeDisabled();
+  await expect(navigation.getByRole('link', { name: menu.products, exact: true })).toHaveAttribute('href', '/produkte');
   await expect(navigation.getByRole('button', { name: menu.cart, exact: true })).toBeDisabled();
 
   await close.click();
@@ -40,11 +40,12 @@ test('keeps keyboard focus in the drawer and restores it after Escape', async ({
   test.skip(isMobile, 'Keyboard focus traversal is exercised in desktop browser contexts.');
   const { trigger, dialog, close } = drawerControls(page);
   const home = dialog.getByRole('link', { name: header.home, exact: true });
+  const products = dialog.getByRole('link', { name: menu.products, exact: true });
   await trigger.focus();
   await page.keyboard.press('Enter');
   await expect(close).toBeFocused();
 
-  for (const [key, target] of [['Shift+Tab', home], ['Tab', close], ['Tab', home]] as const) {
+  for (const [key, target] of [['Shift+Tab', products], ['Tab', close], ['Tab', home], ['Tab', products]] as const) {
     await page.keyboard.press(key);
     if (browserName === 'webkit') {
       // Link traversal in WebKit can depend on the host's keyboard settings.

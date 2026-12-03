@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { storeConfig } from "../src/config/store";
 import { mockCategories } from "../src/data/mock-categories";
 import { mockProducts } from "../src/data/mock-products";
+import { cataloguePageHref, parseCataloguePage } from "../src/lib/catalogue-pagination";
 import { formatCurrency } from "../src/lib/format";
 import {
   formatProductPrice,
@@ -37,6 +38,42 @@ const mug = fixture("keramik-tasse");
 const belt = fixture("guertel");
 const wallet = fixture("geldboerse");
 const slugs = (products: readonly Product[]) => products.map((product) => product.slug);
+
+test("accepts only canonical positive safe integers as explicit catalogue pages", () => {
+  assert.equal(parseCataloguePage(undefined), 1);
+  assert.equal(parseCataloguePage("1"), 1);
+  assert.equal(parseCataloguePage("2"), 2);
+  assert.equal(parseCataloguePage("9007199254740991"), Number.MAX_SAFE_INTEGER);
+
+  for (const invalid of ["", "0", "-1", "2.0", "1e1", "02", "+2", " 2", "2\n", "9007199254740992", ["2"], ["1", "2"]]) {
+    assert.equal(parseCataloguePage(invalid), null);
+  }
+});
+
+test("builds clean page links while retaining repeated, empty, and encoded query values", () => {
+  const query = { page: ["1", "2"], tag: ["Grün & Blau", "Natur"], empty: "", omitted: undefined };
+  assert.equal(cataloguePageHref(query, 1), "/produkte?tag=Gr%C3%BCn+%26+Blau&tag=Natur&empty=");
+  assert.equal(cataloguePageHref(query, 2), "/produkte?tag=Gr%C3%BCn+%26+Blau&tag=Natur&empty=&page=2");
+  assert.equal(cataloguePageHref({ page: "1" }, 1), "/produkte");
+});
+
+test("paginates all published products without overlap and includes sold-out inventory", async () => {
+  const soldOut = fixture("schluesselanhaenger");
+  const [first, last] = await Promise.all([catalogService.getProducts(), catalogService.getProducts({ page: 2 })]);
+  assert.equal(first.totalItems, last.totalItems);
+  assert.equal(first.totalPages, 2);
+  assert.equal(first.items.length, 12);
+  assert.equal(last.items.length, 12);
+  const products = [...first.items, ...last.items];
+  assert.equal(products.length, first.totalItems);
+  assertUnique(slugs(products));
+  assert.deepEqual(first.items[0], soldOut);
+  assert.equal(getProductAvailability(soldOut), "out-of-stock");
+  assert.equal(last.items.at(-1)?.id, mug.id);
+
+  const empty = createMockCatalogService(mockCategories, [{ ...soldOut, status: "draft" }, { ...mug, status: "archived" }]);
+  assert.deepEqual(await empty.getProducts(), { items: [], page: 1, pageSize: 12, totalItems: 0, totalPages: 0 });
+});
 
 test("fixtures have six active root categories and four primary products per category", () => {
   assert.deepEqual(mockCategories.map((category) => category.slug), [

@@ -43,6 +43,7 @@ export interface CatalogService {
 }
 
 const nameCollator = new Intl.Collator(storeConfig.locale, { sensitivity: "base" });
+const defaultPageSize = 12;
 
 function normalizeSearch(value: string): string {
   return value.normalize("NFC").toLocaleLowerCase(storeConfig.locale)
@@ -100,7 +101,7 @@ export function createMockCatalogService(
       availability,
       sort = "newest",
       page = 1,
-      pageSize = 12,
+      pageSize = defaultPageSize,
     } = query;
 
     if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1) {

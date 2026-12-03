@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 import type { Category } from "@/types/category";
 import type { Product } from "@/types/product";
@@ -7,6 +8,7 @@ type ProductGridProps = {
   products: readonly Product[];
   categories?: readonly Category[];
   className?: string;
+  headingAs?: ComponentProps<typeof ProductCard>["headingAs"];
   layout?: "catalogue" | "collection";
 };
 
@@ -15,7 +17,7 @@ const imageSizes = {
   collection: "(min-width: 1440px) 336px, (min-width: 1024px) 25vw, (min-width: 360px) 50vw, 100vw",
 };
 
-export function ProductGrid({ products, categories = [], className, layout = "catalogue" }: ProductGridProps) {
+export function ProductGrid({ products, categories = [], className, headingAs, layout = "catalogue" }: ProductGridProps) {
   if (products.length === 0) {
     return (
       <p className={cn("rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground", className)}>
@@ -37,7 +39,12 @@ export function ProductGrid({ products, categories = [], className, layout = "ca
     >
       {products.map((product) => (
         <li key={product.id} className="min-w-0">
-          <ProductCard product={product} primaryCategory={categoryById.get(product.categoryIds[0])} imageSizes={imageSizes[layout]} />
+          <ProductCard
+            product={product}
+            primaryCategory={categoryById.get(product.categoryIds[0])}
+            headingAs={headingAs}
+            imageSizes={imageSizes[layout]}
+          />
         </li>
       ))}
     </ul>

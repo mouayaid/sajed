@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { ChevronDown, Menu } from "lucide-react";
 import { Container } from "@/components/layout/container";
+import { CurrentPageLink } from "@/components/layout/current-page-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { storefrontRoutes, type NavigationEntry } from "@/config/navigation";
 import { cn } from "@/lib/utils";
@@ -36,12 +36,15 @@ export function MainNavigation() {
             return (
               <li key={entry.href}>
                 {entry.status === "available" ? (
-                  <Link
+                  <CurrentPageLink
                     href={entry.href}
-                    className={cn(buttonVariants({ variant }), className, "focus-visible:ring-ring")}
+                    className={cn(
+                      buttonVariants({ variant }), className,
+                      "focus-visible:ring-ring aria-[current=page]:bg-secondary aria-[current=page]:font-semibold",
+                    )}
                   >
                     {content}
-                  </Link>
+                  </CurrentPageLink>
                 ) : (
                   <Button type="button" variant={variant} className={className} disabled>
                     {content}
