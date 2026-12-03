@@ -1,0 +1,25 @@
+# Store text with LF and check it out with LF across platforms.
+* text=auto eol=lf
+
+# Windows command scripts use CRLF in the working tree.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Assets and packages are byte-for-byte binary data.
+*.avif binary !eol
+*.gif binary !eol
+*.ico binary !eol
+*.jpeg binary !eol
+*.jpg binary !eol
+*.png binary !eol
+*.webp binary !eol
+*.woff binary !eol
+*.woff2 binary !eol
+*.ttf binary !eol
+*.otf binary !eol
+*.pdf binary !eol
+*.zip binary !eol
+*.gz binary !eol
+*.zst binary !eol
+*.nupkg binary !eol
+*.snupkg binary !eol

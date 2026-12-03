@@ -1,0 +1,105 @@
+# SAJED
+
+SAJED is an e-commerce platform under active development for the German market. It is designed as a stock-based, single-vendor shop spanning multiple product categories, with a German-language storefront. The storefront foundation is implemented and uses a typed mock catalogue. The backend, database, and deployment infrastructure are planned.
+
+## Implemented storefront
+
+- Responsive German homepage with a hero, category grid, new arrivals, featured products, lifestyle banner, and footer.
+- Sand & Olive design system with shared colors, typography, and UI primitives.
+- Desktop navigation and a mobile drawer with keyboard focus management and Escape handling.
+- Typed mock products and categories, with variant stock, euro pricing, filtering, sorting, and pagination in the catalogue service.
+- Reusable product and category cards, grids, and supporting price and availability components.
+- Accessibility features including semantic landmarks, a keyboard skip link, labelled controls, and an accessible modal drawer.
+- Automated catalogue and browser regression tests, including responsive layout and keyboard interaction coverage.
+
+Search submission, shopping actions, and several planned navigation destinations are currently unavailable in the storefront.
+
+## Technology stack
+
+| Status | Technologies |
+| --- | --- |
+| Implemented | Next.js App Router, React, TypeScript, Tailwind CSS v4, shadcn/ui with Base UI, Lucide React, Node.js test runner, Playwright, Git |
+| Planned | ASP.NET Core 10, Entity Framework Core 10, PostgreSQL, REST API, Docker, GitHub Actions |
+
+## Architecture
+
+The App Router storefront layout supplies the header, main landmark, and footer. The home page is a Server Component and reads typed fixtures through the server-only catalogue service. Client components handle interactive controls such as the mobile drawer.
+
+```mermaid
+flowchart LR
+    subgraph Current[Implemented storefront]
+        Home[Next.js homepage] --> Catalogue[Server-only catalogue service]
+        Catalogue --> Fixtures[Typed mock fixtures]
+    end
+
+    subgraph Future[Planned backend]
+        API[ASP.NET Core REST API] --> Modules[Commerce modules]
+        Modules --> EF[Entity Framework Core]
+        EF --> DB[(PostgreSQL)]
+    end
+
+    Catalogue -. Planned API integration .-> API
+```
+
+The planned backend is a modular monolith. Catalogue, inventory, and other commerce modules will share a deployment and use PostgreSQL for persistence. The existing catalogue service provides a point of integration for the future REST API.
+
+## Repository structure
+
+| Directory | Purpose |
+| --- | --- |
+| [`frontend/`](frontend/) | Next.js storefront, UI components, mock catalogue, and automated tests |
+| [`backend/`](backend/) | Reserved for the ASP.NET Core API, commerce modules, and persistence |
+| [`infrastructure/`](infrastructure/) | Reserved for shared local development and deployment configuration |
+| [`docs/`](docs/) | Project audits and developer guides |
+
+## Getting started
+
+Use Git, Node.js 24 LTS, and npm. Task 10 recorded Node.js 24.13.1 and npm 11.8.0. The current storefront runs with bundled mock data and requires no environment file or database. The configured Geist fonts require access to Google Fonts when Next.js compiles the storefront.
+
+From the repository root, install the frontend with its lockfile and start the development server.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). From `frontend/`, use `npm run lint` for ESLint, `npm run typecheck` for route type generation and TypeScript checking, and `npm run build` followed by `npm run start` to run the production build locally.
+
+## Automated testing
+
+From `frontend/`, run `npx playwright install` to install the supported browsers. On Linux, `npx playwright install --with-deps` can also install the required system libraries.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run test:catalogue` | Test mock catalogue data and service behavior, including inventory, pricing, queries, and pagination |
+| `npm run test:e2e` | Run the full Playwright browser suite |
+| `npm run test:e2e:chromium` | Run desktop Chromium, including the responsive spec |
+| `npm run test:e2e:ui` | Run and debug individual tests in Playwright UI Mode |
+| `npm run test:e2e:report` | Open the HTML report from the latest regular run |
+
+The full suite targets desktop Chromium, Firefox, and WebKit, plus Pixel 5 and iPhone 12 emulation. Desktop Chromium also checks 11 viewport sizes and the mobile-to-desktop navigation transition. Playwright starts and stops its own server on loopback port 3000 by default. Stop any separate server on that port before running tests or set `E2E_PORT` to a free port.
+
+To use Codegen, start the storefront manually, then run `npx playwright codegen http://localhost:3000` from a second terminal in `frontend/`. Copy the relevant interactions into a spec and add assertions for the expected behavior. Regular runs write an HTML report and retain screenshots, videos, and traces when failures produce them.
+
+Task 10 recorded passing lint, type checking, and a production build, as well as **9 passing catalogue tests**. Its production browser run recorded **153 passed, 4 intentionally skipped, and 0 failed** across 157 scheduled cases. The skips covered desktop keyboard cases on emulated mobile devices. The standalone responsive run passed **12 of 12** cases.
+
+## Documentation
+
+- [Storefront foundation audit](docs/storefront-foundation-audit.md)
+- [Frontend testing guide](docs/frontend-testing-guide.md)
+
+## Development roadmap
+
+1. Define the catalogue and inventory API contracts, then establish the ASP.NET Core and PostgreSQL foundation.
+2. Connect the storefront to the API and implement catalogue browsing, search, and product detail pages.
+3. Build account, basket, checkout, payment, and order flows.
+4. Add Docker-based development infrastructure and GitHub Actions validation, then prepare deployment and operational checks.
+
+## Security
+
+Keep credentials, private keys, certificates containing private key material, local environment files, browser authentication state, and database exports out of Git. Use dummy placeholder values in versioned templates such as `.env.example`. Keep local Compose changes in `compose.local.yaml` or another `.local` variant covered by the repository ignore rules.
+
+## License and ownership
+
+The repository has no declared software license. Obtain permission from the project owner before redistributing the code.
