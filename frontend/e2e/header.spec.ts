@@ -1,0 +1,95 @@
+import { test, expect } from '@playwright/test';
+import { storefrontText } from './constants/storefront-text';
+
+const searchName = { name: storefrontText.search.name, exact: true };
+
+test.describe('SAJED header', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+  });
+
+  test('should display the storefront header', async ({ page }) => {
+    const header = page.getByRole('banner');
+
+    await expect(header).toBeVisible();
+    await expect(header.getByRole('link', { name: storefrontText.header.wordmark })).toBeVisible();
+    await expect(header.getByText(storefrontText.header.announcement, { exact: true })).toBeVisible();
+  });
+
+  test('should display the search input', async ({ page }) => {
+    const searchInput = page.getByRole('searchbox', searchName);
+
+    await expect(searchInput).toBeVisible();
+    await expect(searchInput).toBeEditable();
+    await expect(searchInput).toHaveAttribute('placeholder', storefrontText.search.placeholder);
+  });
+
+  test('should accept a search query', async ({ page }) => {
+    const searchInput = page.getByRole('searchbox', searchName);
+
+    await searchInput.fill(storefrontText.testData.searchQuery);
+
+    await expect(searchInput).toHaveValue(
+      storefrontText.testData.searchQuery
+    );
+  });
+
+  test('should preserve the search query after pressing Enter', async ({ page }) => {
+    const searchInput = page.getByRole('searchbox', searchName);
+
+    const initialUrl = page.url();
+
+    await searchInput.fill(storefrontText.testData.searchQuery);
+    await searchInput.press('Enter');
+
+    await expect(searchInput).toHaveValue(
+      storefrontText.testData.searchQuery
+    );
+
+    await expect(page).toHaveURL(initialUrl);
+  });
+
+  test('should allow the search query to be cleared', async ({ page }) => {
+    const searchInput = page.getByRole('searchbox', searchName);
+
+    await searchInput.fill(storefrontText.testData.searchQuery);
+
+    await searchInput.clear();
+
+    await expect(searchInput).toHaveValue('');
+  });
+
+  test('should communicate that search is unavailable', async ({ page }) => {
+    const search = page.getByRole('search');
+    await expect(search.getByRole('searchbox', searchName)).toHaveAccessibleDescription(
+      storefrontText.search.unavailableMessage
+    );
+    await expect(
+      search.getByText(
+        storefrontText.search.unavailableMessage,
+        { exact: true }
+      )
+    ).toBeVisible();
+    await expect(search.getByRole('button', { name: storefrontText.search.submit })).toBeDisabled();
+  });
+
+  test('keeps account and cart disabled', async ({ page }) => {
+    const header = page.getByRole('banner');
+
+    for (const name of [storefrontText.header.account, storefrontText.header.cart]) {
+      const action = header.getByRole('button', { name, exact: true });
+      await expect(action).toBeVisible();
+      await expect(action).toBeDisabled();
+    }
+  });
+
+  test('shows desktop navigation at desktop viewport widths', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const header = page.getByRole('banner');
+    const navigation = header.getByRole('navigation', { name: storefrontText.header.navigation });
+
+    await expect(navigation.getByRole('link', { name: storefrontText.header.home })).toHaveAttribute('href', '/');
+    await expect(navigation.getByRole('button', { name: storefrontText.menu.products })).toBeDisabled();
+    await expect(header.getByRole('button', { name: storefrontText.menu.open })).toBeHidden();
+  });
+});

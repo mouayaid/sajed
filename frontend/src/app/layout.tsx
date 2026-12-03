@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { Toaster } from "@/components/ui/sonner";
 import { storeConfig } from "@/config/store";
 import "./globals.css";
 
@@ -30,12 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang={storeConfig.language}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans">
-        <TooltipProvider>
-          {children}
-          <Toaster position="top-right" theme="light" richColors />
-        </TooltipProvider>
-      </body>
+      <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>
   );
 }

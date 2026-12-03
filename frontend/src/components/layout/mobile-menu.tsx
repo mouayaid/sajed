@@ -121,6 +121,7 @@ export function MobileMenu({ wordmark, cartCount }: { wordmark: ReactNode; cartC
       <SheetContent
         side="left"
         showCloseButton={false}
+        aria-modal="true"
         finalFocus={() => !window.matchMedia(desktopQuery).matches}
         className="gap-0 overflow-hidden bg-card text-card-foreground shadow-none motion-reduce:transition-none data-[side=left]:h-dvh data-[side=left]:w-[min(340px,90vw)]"
       >
