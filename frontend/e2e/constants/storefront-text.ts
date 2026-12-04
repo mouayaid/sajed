@@ -39,6 +39,30 @@ export const storefrontText = {
 
   skipLink: "Zum Hauptinhalt springen",
 
+  categoryBrowsing: {
+    label: "Kategorien",
+    title: "Unsere Kategorien",
+    description: "Entdecke unsere vielfältigen Kategorien und finde passende Produkte für deinen Alltag.",
+    missingTitle: "Kategorie nicht gefunden",
+    backToCategories: "Zu den Kategorien",
+    roots: [
+      { slug: "haushalt-wohnen", count: 8 },
+      { slug: "mode-accessoires", count: 6 },
+      { slug: "elektronik-zubehoer", count: 4 },
+      { slug: "reise-freizeit", count: 7 },
+      { slug: "buero-schreibwaren", count: 6 },
+      { slug: "geschenke", count: 6 },
+    ],
+    householdDescription: "Schöne und praktische Dinge für dein Zuhause.",
+    householdProducts: [
+      "Kaffee-Geschenkset", "Duftkerze", "Schreibtisch-Organizer", "Edelstahl-Trinkflasche",
+      "Dekokissen", "Aufbewahrungskorb", "Bambus-Organizer", "Keramik-Tasse",
+    ],
+    giftProducts: [
+      "Schlüsselanhänger", "Kaffee-Geschenkset", "Duftkerze", "Geschenkbox", "Premium-Notizbuch", "Keramik-Tasse",
+    ],
+  },
+
   catalogue: {
     heading: "Alle Produkte",
     description: "Entdecke unser vielfältiges Sortiment und finde passende Produkte für deinen Alltag.",
@@ -71,7 +95,7 @@ export const storefrontText = {
     discover: "Entdecken",
     service: "Kundenservice",
     legal: "Rechtliches",
-    categories: "Kategorien auf der Startseite",
+    categories: "Kategorien",
     newArrivals: "Neuheiten auf der Startseite",
     marketLabel: "Shopregion, Sprache und Währung",
     market: ["Deutschland", "Deutsch", "EUR"],

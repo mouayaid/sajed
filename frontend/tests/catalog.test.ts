@@ -22,6 +22,7 @@ import {
   hasVaryingPrices,
 } from "../src/lib/product-utils";
 import { catalogService, createMockCatalogService } from "../src/services/catalog.service";
+import type { Category } from "../src/types/category";
 import type { Product, ProductImage } from "../src/types/product";
 
 function fixture(slug: string): Product {
@@ -52,9 +53,9 @@ test("accepts only canonical positive safe integers as explicit catalogue pages"
 
 test("builds clean page links while retaining repeated, empty, and encoded query values", () => {
   const query = { page: ["1", "2"], tag: ["Grün & Blau", "Natur"], empty: "", omitted: undefined };
-  assert.equal(cataloguePageHref(query, 1), "/produkte?tag=Gr%C3%BCn+%26+Blau&tag=Natur&empty=");
-  assert.equal(cataloguePageHref(query, 2), "/produkte?tag=Gr%C3%BCn+%26+Blau&tag=Natur&empty=&page=2");
-  assert.equal(cataloguePageHref({ page: "1" }, 1), "/produkte");
+  assert.equal(cataloguePageHref("/produkte", query, 1), "/produkte?tag=Gr%C3%BCn+%26+Blau&tag=Natur&empty=");
+  assert.equal(cataloguePageHref("/produkte", query, 2), "/produkte?tag=Gr%C3%BCn+%26+Blau&tag=Natur&empty=&page=2");
+  assert.equal(cataloguePageHref("/produkte", { page: "1" }, 1), "/produkte");
 });
 
 test("paginates all published products without overlap and includes sold-out inventory", async () => {
@@ -225,6 +226,67 @@ test("category lookups use active slugs and include secondary product membership
   assert.equal(await service.getProductBySlug(wallet.slug), null);
   assert.equal((await service.searchProducts("Geldbörse")).totalItems, 0);
   assert.equal((await service.getFeaturedProducts()).totalItems, 1);
+});
+
+test("resolves nested categories only when their ancestry is visible and unambiguous", async () => {
+  const [root, inactive] = mockCategories;
+  const child: Category = { ...root, id: "child", slug: "child", parentCategoryId: root.id };
+  const grandchild = { ...child, id: "grandchild", slug: "grandchild", parentCategoryId: child.id };
+  const service = createMockCatalogService([
+    root, child, grandchild, { ...inactive, isActive: false },
+    { ...child, id: "hidden", slug: "hidden", parentCategoryId: inactive.id },
+    { ...child, id: "orphan", slug: "orphan", parentCategoryId: "missing" },
+    { ...child, id: "cycle-a", slug: "cycle-a", parentCategoryId: "cycle-b" },
+    { ...child, id: "cycle-b", slug: "cycle-b", parentCategoryId: "cycle-a" },
+    { ...child, id: "ambiguous-a", slug: "ambiguous" },
+    { ...child, id: "ambiguous-b", slug: "ambiguous" },
+    { ...child, id: "duplicate-id", slug: "duplicate-one" },
+    { ...child, id: "duplicate-id", slug: "duplicate-two" },
+  ], [{ ...mug, categoryIds: [child.id] }]);
+
+  assert.deepEqual((await service.getCategories()).map(({ slug }) => slug), [child.slug, grandchild.slug, root.slug]);
+  assert.deepEqual(await service.getCategoryBySlug(grandchild.slug), grandchild);
+  for (const slug of ["hidden", "orphan", "cycle-a", "cycle-b", "ambiguous", "duplicate-one", "duplicate-two", "missing"]) {
+    assert.equal(await service.getCategoryBySlug(slug), null);
+  }
+  assert.equal((await service.getProductsByCategory(root.slug)).totalItems, 0);
+  assert.equal((await service.getProductsByCategory(child.slug)).totalItems, 1);
+  assert.equal((await service.getProductsByCategory(grandchild.slug)).totalItems, 0);
+});
+
+test("category counts and pagination agree on direct, published memberships", async () => {
+  const [category, otherCategory, emptyCategory] = mockCategories;
+  const soldOut = fixture("schluesselanhaenger");
+  const categoryProducts = Array.from({ length: 13 }, (_, index): Product => {
+    const slug = `controlled-${String(index + 1).padStart(2, "0")}`;
+    return { ...soldOut, id: slug, slug, categoryIds: [otherCategory.id, category.id, category.id] };
+  });
+  const service = createMockCatalogService([category, otherCategory, emptyCategory], [
+    ...categoryProducts.toReversed(),
+    { ...mug, categoryIds: [category.id], status: "draft" },
+    { ...wallet, categoryIds: [category.id], status: "archived" },
+    { ...belt, categoryIds: [otherCategory.id] },
+  ]);
+
+  const first = await service.getProductsByCategory(category.slug);
+  const last = await service.getProductsByCategory(category.slug, { page: 2 });
+  assert.equal(first.pageSize, 12);
+  assert.equal(first.items.length, 12);
+  assert.equal(last.items.length, 1);
+  assert.equal(first.totalPages, 2);
+  assert.equal(last.totalItems, 13);
+  assert.deepEqual(slugs([...first.items, ...last.items]), slugs(categoryProducts));
+  assert.ok(first.items.every((product) => getProductAvailability(product) === "out-of-stock"));
+  assert.equal((await service.getProductsByCategory(category.slug, { page: 3 })).items.length, 0);
+  assert.equal((await service.getProductsByCategory(emptyCategory.slug)).totalPages, 0);
+  assert.equal((await service.getProductsByCategory(otherCategory.slug)).totalItems, 14);
+  assert.deepEqual(await service.getCategoryProductCounts([category.id, otherCategory.id, emptyCategory.id, "missing"]),
+    new Map([[category.id, 13], [otherCategory.id, 14], [emptyCategory.id, 0]]));
+
+  const pathname = "/kategorien/haushalt-wohnen";
+  const query = { page: "2", tag: ["a", "b"] };
+  assert.equal(cataloguePageHref(pathname, query, last.page), pathname + "?tag=a&tag=b&page=2");
+  assert.equal(cataloguePageHref(pathname, query, first.page), pathname + "?tag=a&tag=b");
 });
 
 test("search handles German spelling, case, descriptions, and filters before pagination", async () => {

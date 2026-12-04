@@ -9,7 +9,8 @@ const paginationLink = buttonVariants({
   className: "h-11 min-w-11 border-primary/50 bg-card px-2 text-primary focus-visible:ring-ring motion-reduce:transition-none motion-reduce:active:translate-y-0",
 });
 
-export function CataloguePagination({ page, totalPages, searchParams }: {
+export function CataloguePagination({ pathname, page, totalPages, searchParams }: {
+  pathname: string;
   page: number;
   totalPages: number;
   searchParams: CatalogueSearchParams;
@@ -25,7 +26,7 @@ export function CataloguePagination({ page, totalPages, searchParams }: {
       <ul role="list" className="flex flex-wrap items-center justify-center gap-2">
         {page > 1 && (
           <li>
-            <Link href={cataloguePageHref(searchParams, page - 1)} rel="prev" prefetch={false} className={paginationLink}>
+            <Link href={cataloguePageHref(pathname, searchParams, page - 1)} rel="prev" prefetch={false} className={paginationLink}>
               <ChevronLeft aria-hidden="true" className="size-4" /> Zurück
             </Link>
           </li>
@@ -37,7 +38,7 @@ export function CataloguePagination({ page, totalPages, searchParams }: {
                 <span className="sr-only">Seite </span>{formatNumber(number)}
               </span>
             ) : (
-              <Link href={cataloguePageHref(searchParams, number)} prefetch={false} className={paginationLink}>
+              <Link href={cataloguePageHref(pathname, searchParams, number)} prefetch={false} className={paginationLink}>
                 <span className="sr-only">Seite </span>{formatNumber(number)}
               </Link>
             )}
@@ -45,7 +46,7 @@ export function CataloguePagination({ page, totalPages, searchParams }: {
         ))}
         {page < totalPages && (
           <li>
-            <Link href={cataloguePageHref(searchParams, page + 1)} rel="next" prefetch={false} className={paginationLink}>
+            <Link href={cataloguePageHref(pathname, searchParams, page + 1)} rel="next" prefetch={false} className={paginationLink}>
               Weiter <ChevronRight aria-hidden="true" className="size-4" />
             </Link>
           </li>

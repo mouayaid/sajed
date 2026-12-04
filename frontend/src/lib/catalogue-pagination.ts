@@ -1,5 +1,3 @@
-import { storefrontRoutes } from "../config/navigation";
-
 export type CatalogueSearchParams = Readonly<Record<string, string | string[] | undefined>>;
 
 export function parseCataloguePage(value: CatalogueSearchParams["page"]): number | null {
@@ -10,7 +8,7 @@ export function parseCataloguePage(value: CatalogueSearchParams["page"]): number
   return Number.isSafeInteger(page) && String(page) === value ? page : null;
 }
 
-export function cataloguePageHref(searchParams: CatalogueSearchParams, page: number): string {
+export function cataloguePageHref(pathname: string, searchParams: CatalogueSearchParams, page: number): string {
   const params = new URLSearchParams();
 
   for (const [key, value] of Object.entries(searchParams)) {
@@ -21,5 +19,5 @@ export function cataloguePageHref(searchParams: CatalogueSearchParams, page: num
   }
 
   if (page > 1) params.set("page", String(page));
-  return params.size ? `${storefrontRoutes.products.href}?${params}` : storefrontRoutes.products.href;
+  return params.size ? `${pathname}?${params}` : pathname;
 }

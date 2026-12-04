@@ -24,6 +24,8 @@ Run the following commands from `frontend/`.
 | `npm run test:e2e -- e2e/header.spec.ts --project=firefox` | One spec in desktop Firefox |
 | `npm run test:e2e -- -g "locks background scrolling" --project=mobile-safari` | A single named test in iPhone 12 WebKit emulation |
 | `npm run test:e2e -- e2e/catalogue.spec.ts` | Catalogue route, pagination, navigation, and product cards across browser projects |
+| `npm run test:e2e -- e2e/categories.spec.ts` | Category cards, detail routes, navigation, query handling, and localized not-found coverage |
+| `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium -g "category"` | Category overview and detail at nine widths, plus category-card keyboard traversal |
 | `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium` | Homepage and catalogue viewport checks, the 1023–1024 px transition, and catalogue keyboard traversal |
 | `npm run test:e2e -- --list` | Project and test inventory without launching browsers |
 | `npm run lint` | ESLint |
@@ -39,6 +41,16 @@ WebKit link traversal can depend on the host's keyboard settings. Its skip-link 
 `/produkte` serves the first page. `?page=2` serves the next 12 published products, with the newest products first and slug order breaking date ties. The summary counts the full collection, including sold-out items. The route redirects explicit `page=1`, invalid or repeated values, and pages past the end to the clean first-page URL. Page values must be positive safe integers in plain decimal notation. Other query keys and repeated values are carried through redirects and page links for future catalogue controls.
 
 With the current in-memory service, the loading message covers request-time streaming and should be brief. The empty state renders when the service has zero published products. An unexpected exception reaches the route's German error boundary and retry control. Once a remote API is connected, exercise delayed responses, timeouts, server failures, and retry recovery through the UI as well as the successful empty response.
+
+## Category route behavior
+
+`/kategorien` lists visible root categories in display order and shows direct product counts. `/kategorien/[slug]` resolves an exact, globally unique slug and builds its breadcrumb from the parent chain. The current model uses `isActive` as its visibility flag. An inactive or missing ancestor, an ambiguous slug or ID, or a cycle makes the category unavailable. Unknown or unavailable slugs invoke Next.js `notFound()` and show a German fallback with a link back to the overview. When the response has already started streaming, Next.js can serve that fallback with HTTP 200 and a `noindex` directive.
+
+The desktop, mobile, and footer category links open the overview. They use `aria-current="page"` on the overview and `aria-current="location"` on category details. The homepage hero still links to `/#kategorien`. Category cards use document links so mobile WebKit receives a fresh metadata head.
+
+Category product queries include products assigned directly to that category, including secondary assignments and published sold-out products. A parent category does not inherit products from its descendants. The service counts each matching product once, then sorts by newest first with a slug tie-breaker before slicing the results. Category pages reuse the 12-product page size, query normalization, and previous, next, and numbered links from `/produkte`.
+
+The largest category in the current fixtures has eight products. Each category uses its own title and description across its page URLs. Keeping category metadata independent of the page query lets Next.js include it in the prerendered shell. The category browser tests verify the one-page UI and invalid page redirects. Controlled Node fixtures verify two category pages, totals and boundaries, hierarchy visibility, repeated memberships, and zero results. An empty service result shows the empty state and unexpected service errors reach the category error boundary. When replacing the mock service with a REST adapter, keep slug resolution, visibility, direct membership counts, stable sorting, and pagination on the server.
 
 ## Start the correct server and avoid port conflicts
 

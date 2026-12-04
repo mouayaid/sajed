@@ -33,17 +33,18 @@ test('returns to the homepage from the footer brand and discovery navigation', a
   }
 });
 
-test('follows the footer category and new arrival anchors', async ({ page }) => {
+test('opens the category overview and keeps the footer new-arrivals anchor', async ({ page }) => {
   const discover = page.getByRole('contentinfo').getByRole('navigation', { name: text.discover });
 
-  for (const [link, hash, region] of [
-    [text.categories, '#kategorien', sections.categories],
-    [text.newArrivals, '#neuheiten', sections.newArrivals],
-  ]) {
-    await discover.getByRole('link', { name: link, exact: true }).click();
-    await expect(page).toHaveURL('/' + hash);
-    await expect(page.getByRole('region', { name: region, exact: true })).toBeInViewport();
-  }
+  const categories = discover.getByRole('link', { name: text.categories, exact: true });
+  await expect(categories).toHaveAttribute('href', '/kategorien');
+  await categories.click();
+  await expect(page).toHaveURL('/kategorien');
+  await expect(categories).toHaveAttribute('aria-current', 'page');
+
+  await discover.getByRole('link', { name: text.newArrivals, exact: true }).click();
+  await expect(page).toHaveURL('/#neuheiten');
+  await expect(page.getByRole('region', { name: sections.newArrivals, exact: true })).toBeInViewport();
 });
 
 test('shows planned destinations as noninteractive text', async ({ page }) => {

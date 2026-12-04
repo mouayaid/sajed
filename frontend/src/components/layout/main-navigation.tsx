@@ -1,4 +1,4 @@
-import { ChevronDown, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { CurrentPageLink } from "@/components/layout/current-page-link";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -23,13 +23,12 @@ export function MainNavigation() {
             const isCategories = entry.href === storefrontRoutes.categories.href;
             const variant = isCategories ? "default" : "ghost";
             const className = isCategories
-              ? "h-11 gap-2 px-4 disabled:bg-primary/85 disabled:opacity-100"
+              ? "h-11 gap-2 px-4"
               : "h-11 px-3 text-primary disabled:text-muted-foreground disabled:opacity-100";
             const content = (
               <>
                 {isCategories && <Menu aria-hidden="true" className="size-5" />}
                 {entry.label}
-                {isCategories && <ChevronDown aria-hidden="true" className="ml-2 size-4" />}
               </>
             );
 
@@ -40,7 +39,10 @@ export function MainNavigation() {
                     href={entry.href}
                     className={cn(
                       buttonVariants({ variant }), className,
-                      "focus-visible:ring-ring aria-[current=page]:bg-secondary aria-[current=page]:font-semibold",
+                      "focus-visible:ring-ring",
+                      isCategories
+                        ? "aria-[current]:ring-2 aria-[current]:ring-primary/50 aria-[current]:ring-offset-2"
+                        : "aria-[current=page]:bg-secondary aria-[current=page]:font-semibold",
                     )}
                   >
                     {content}

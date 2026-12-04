@@ -41,11 +41,14 @@ test('keeps keyboard focus in the drawer and restores it after Escape', async ({
   const { trigger, dialog, close } = drawerControls(page);
   const home = dialog.getByRole('link', { name: header.home, exact: true });
   const products = dialog.getByRole('link', { name: menu.products, exact: true });
+  const categories = dialog.getByRole('link', { name: storefrontText.categoryBrowsing.label, exact: true });
   await trigger.focus();
   await page.keyboard.press('Enter');
   await expect(close).toBeFocused();
 
-  for (const [key, target] of [['Shift+Tab', products], ['Tab', close], ['Tab', home], ['Tab', products]] as const) {
+  for (const [key, target] of [
+    ['Shift+Tab', categories], ['Tab', close], ['Tab', home], ['Tab', products], ['Tab', categories],
+  ] as const) {
     await page.keyboard.press(key);
     if (browserName === 'webkit') {
       // Link traversal in WebKit can depend on the host's keyboard settings.
