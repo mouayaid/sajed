@@ -9,6 +9,7 @@ SAJED is an e-commerce platform under active development for the German market. 
 - Desktop navigation and a mobile drawer with keyboard focus management and Escape handling.
 - Typed mock products and categories, with variant stock, euro pricing, filtering, sorting, and pagination in the catalogue service.
 - Server-rendered product listing at `/produkte`, with URL-based pagination and catalogue links in the desktop navigation, mobile drawer, and footer.
+- Category browsing at `/kategorien` and `/kategorien/[slug]`, with product counts, breadcrumbs, and links from the homepage and global navigation.
 - Reusable product and category cards, grids, and supporting price and availability components.
 - Accessibility features including semantic landmarks, a keyboard skip link, labelled controls, and an accessible modal drawer.
 - Automated catalogue and browser regression tests, including responsive layout and keyboard interaction coverage.
@@ -24,13 +25,14 @@ Search submission, shopping actions, and several planned navigation destinations
 
 ## Architecture
 
-The App Router storefront layout supplies the header, main landmark, and footer. The home page and product listing use Server Components and read typed fixtures through the server-only catalogue service. Client components handle interactive controls such as the mobile drawer.
+The App Router storefront layout supplies the header, main landmark, and footer. The home page, product listing, and category pages use Server Components and read typed fixtures through the server-only catalogue service. Client components handle interactive controls such as the mobile drawer.
 
 ```mermaid
 flowchart LR
     subgraph Current[Implemented storefront]
         Home[Next.js homepage] --> Catalogue[Server-only catalogue service]
         Listing[Product listing] --> Catalogue
+        Categories[Category pages] --> Catalogue
         Catalogue --> Fixtures[Typed mock fixtures]
     end
 
@@ -43,7 +45,7 @@ flowchart LR
     Catalogue -. Planned API integration .-> API
 ```
 
-The planned backend is a modular monolith. Catalogue, inventory, and other commerce modules will share a deployment and use PostgreSQL for persistence. The existing catalogue service provides a point of integration for the future REST API.
+The planned backend is a modular monolith. Catalogue, inventory, and other commerce modules will share a deployment and use PostgreSQL for persistence. A future REST adapter can supply visible categories, direct membership counts, and sorted product pages through the existing catalogue service. The current fixtures are development data.
 
 ## Repository structure
 
@@ -94,7 +96,7 @@ Task 10 recorded passing lint, type checking, and a production build, as well as
 ## Development roadmap
 
 1. Define the catalogue and inventory API contracts, then establish the ASP.NET Core and PostgreSQL foundation.
-2. Connect the storefront to the API and extend the catalogue with categories, filtering, search, and product detail pages.
+2. Connect the storefront to the API and extend product discovery with filtering, search, and product detail pages.
 3. Build account, basket, checkout, payment, and order flows.
 4. Add Docker-based development infrastructure and GitHub Actions validation, then prepare deployment and operational checks.
 

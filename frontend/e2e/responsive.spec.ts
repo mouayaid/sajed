@@ -220,3 +220,79 @@ test('uses the skip link and reaches pagination in keyboard order with visible f
   await expect(page).toHaveURL('/produkte?page=2');
   await expect(pagination.locator('[aria-current="page"]')).toHaveText(catalogue.secondPage);
 });
+
+for (const [width, height] of viewports.filter(([width]) => width !== 360 && width !== 414)) {
+  test(`lays out category navigation and listings at ${width} × ${height} CSS pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const category = storefrontText.categoryBrowsing;
+    const routes = [
+      { path: '/kategorien', count: category.roots.length, columns: width >= 1280 ? 6 : width >= 768 ? 3 : 2 },
+      { path: '/kategorien/haushalt-wohnen', count: category.roots[0].count, columns: width >= 1024 ? 4 : width >= 768 ? 3 : width >= 360 ? 2 : 1 },
+    ];
+
+    for (const { path, count, columns } of routes) {
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const main = page.getByRole('main');
+      const cards = main.getByRole('article');
+      await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(cards).toHaveCount(count);
+      expect(await firstRowColumns(cards)).toBe(columns);
+      const breadcrumb = main.getByRole('navigation', { name: catalogue.breadcrumb });
+      await expect(breadcrumb).toBeVisible();
+      for (const link of await breadcrumb.getByRole('link').all()) {
+        const bounds = (await link.boundingBox())!;
+        expect(Math.min(bounds.width, bounds.height)).toBeGreaterThanOrEqual(44);
+      }
+      const nav = page.getByRole('navigation', { name: header.navigation });
+      const trigger = page.getByRole('button', { name: menu.open });
+      if (width >= 1024) {
+        await expect(nav.getByRole('link', { name: category.label })).toBeVisible();
+        await expect(trigger).toBeHidden();
+      } else {
+        await expect(nav).toBeHidden();
+        await expect(trigger).toBeVisible();
+      }
+      await expect(page.getByRole('contentinfo').getByRole('link', { name: category.label })).toBeVisible();
+      const layout = await main.evaluate((element) => {
+        const viewport = document.documentElement.clientWidth;
+        const wrapper = element.querySelector('.content-shell')!.getBoundingClientRect();
+        const clippedText = [...element.querySelectorAll<HTMLElement>('h1, h2, p, nav li, a, button')]
+          .filter((item) => item.clientWidth && item.scrollWidth > item.clientWidth + 2)
+          .map((item) => item.textContent);
+        const cardBounds = [...element.querySelectorAll('article')].map((card) => {
+          const { top, bottom, width, height } = card.getBoundingClientRect();
+          return { top, bottom, width, height };
+        });
+        return { viewport, wrapperWidth: wrapper.width, documentWidth: document.documentElement.scrollWidth, clippedText, cardBounds };
+      });
+      expect(layout.documentWidth).toBeLessThanOrEqual(layout.viewport + 1);
+      expect(layout.wrapperWidth).toBeCloseTo(Math.min(layout.viewport, 1440), 0);
+      expect(layout.clippedText).toEqual([]);
+      for (const card of layout.cardBounds) {
+        const row = layout.cardBounds.filter(({ top }) => Math.abs(top - card.top) < 1);
+        expect(Math.max(...row.map(({ bottom }) => bottom)) - Math.min(...row.map(({ bottom }) => bottom))).toBeLessThan(1);
+        expect(Math.min(card.width, card.height)).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+}
+
+test('reaches a category card from the skip link and opens it with the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/kategorien');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: storefrontText.skipLink })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const main = page.getByRole('main');
+  await expect(main).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(main.getByRole('link', { name: header.home, exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  const card = main.getByRole('link', { name: storefrontText.categories[0], exact: true });
+  await expect(card).toBeFocused();
+  expect(await card.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/kategorien/haushalt-wohnen');
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText(storefrontText.categories[0]);
+});

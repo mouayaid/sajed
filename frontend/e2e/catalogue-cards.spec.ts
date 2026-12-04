@@ -7,12 +7,16 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
 });
 
-test('shows all six root categories without unavailable links', async ({ page }) => {
+test('shows all six root categories with their category links', async ({ page }) => {
   const region = page.getByRole('region', { name: sections.categories });
   const headings = region.getByRole('heading', { level: 3 });
 
   await expect(headings).toHaveText(categories);
-  await expect(region.getByRole('link')).toHaveCount(0);
+  await expect(region.getByRole('link')).toHaveCount(categories.length);
+  for (const [index, name] of categories.entries()) {
+    const { slug } = storefrontText.categoryBrowsing.roots[index];
+    await expect(region.getByRole('link', { name, exact: true })).toHaveAttribute('href', `/kategorien/${slug}`);
+  }
 });
 
 test('shows the expected collections with no duplicate products', async ({ page }) => {

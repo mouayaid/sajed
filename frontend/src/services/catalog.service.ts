@@ -4,7 +4,7 @@ import { storeConfig } from "../config/store";
 import { mockCategories } from "../data/mock-categories";
 import { mockProducts } from "../data/mock-products";
 import { getActiveVariants, getMinimumVariantPrice, getProductAvailability } from "../lib/product-utils";
-import type { Category } from "../types/category";
+import type { Category, CategoryId } from "../types/category";
 import type { InventoryAvailability, Product } from "../types/product";
 
 export type CatalogSort = "name-asc" | "name-desc" | "price-asc" | "price-desc" | "newest";
@@ -34,6 +34,7 @@ export interface CatalogPage<T> {
 export interface CatalogService {
   getCategories(): Promise<readonly Category[]>;
   getCategoryBySlug(slug: string): Promise<Category | null>;
+  getCategoryProductCounts(categoryIds: readonly CategoryId[]): Promise<ReadonlyMap<CategoryId, number>>;
   getProducts(query?: CatalogQuery): Promise<CatalogPage<Product>>;
   getProductBySlug(slug: string): Promise<Product | null>;
   getProductsByCategory(slug: string, query?: Omit<CatalogQuery, "categorySlug">): Promise<CatalogPage<Product>>;
@@ -84,12 +85,35 @@ export function createMockCatalogService(
   categories: readonly Category[] = mockCategories,
   products: readonly Product[] = mockProducts,
 ): CatalogService {
-  const activeCategories = categories.filter((category) => category.isActive)
+  const categoriesById = new Map<CategoryId, Category | null>();
+  const slugCounts = new Map<string, number>();
+  for (const category of categories) {
+    categoriesById.set(category.id, categoriesById.has(category.id) ? null : category);
+    slugCounts.set(category.slug, (slugCounts.get(category.slug) ?? 0) + 1);
+  }
+
+  function isVisible(category: Category): boolean {
+    const visited = new Set<CategoryId>();
+    let current: Category | null | undefined = category;
+    while (current) {
+      if (!current.isActive || categoriesById.get(current.id) !== current ||
+        slugCounts.get(current.slug) !== 1 || visited.has(current.id)) return false;
+      if (current.parentCategoryId === undefined) return true;
+
+      visited.add(current.id);
+      current = categoriesById.get(current.parentCategoryId);
+    }
+    return false;
+  }
+
+  const activeCategories = categories.filter(isVisible)
     .sort((a, b) => a.displayOrder - b.displayOrder || compareSlugs(a, b));
+  const visibleBySlug = new Map(activeCategories.map((category) => [category.slug, category]));
+  const visibleIds = new Set(activeCategories.map(({ id }) => id));
   const publishedProducts = products.filter((product) => product.status === "published");
 
   function findCategory(slug: string): Category | null {
-    return activeCategories.find((category) => category.slug === slug) ?? null;
+    return visibleBySlug.get(slug) ?? null;
   }
 
   function queryProducts(query: CatalogQuery, featuredOnly = false): CatalogPage<Product> {
@@ -152,6 +176,16 @@ export function createMockCatalogService(
     },
     async getCategoryBySlug(slug) {
       return findCategory(slug);
+    },
+    async getCategoryProductCounts(categoryIds) {
+      const counts = new Map(categoryIds.filter((id) => visibleIds.has(id)).map((id) => [id, 0]));
+      for (const product of publishedProducts) {
+        for (const id of new Set(product.categoryIds)) {
+          const count = counts.get(id);
+          if (count !== undefined) counts.set(id, count + 1);
+        }
+      }
+      return counts;
     },
     async getProducts(query = {}) {
       return queryProducts(query);

@@ -33,6 +33,10 @@ export function formatNumber(value: number): string {
   return numberFormatter.format(value);
 }
 
+export function formatProductCount(value: number): string {
+  return `${formatNumber(value)} ${value === 1 ? "Produkt" : "Produkte"}`;
+}
+
 export function formatDate(value: Date | number): string {
   const date = typeof value === "number" ? new Date(value) : value;
 

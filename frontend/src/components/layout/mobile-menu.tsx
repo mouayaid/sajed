@@ -11,7 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger,
 } from "@/components/ui/sheet";
-import { storefrontRoutes, type NavigationEntry } from "@/config/navigation";
+import { getNavigationCurrent, storefrontRoutes, type NavigationEntry } from "@/config/navigation";
 import { storeConfig } from "@/config/store";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ function MenuLinks({ items, pathname, cartCount, onNavigate }: {
   return (
     <ul className="space-y-1">
       {items.map(({ route, icon: Icon }) => {
-        const current = pathname === route.href;
+        const current = getNavigationCurrent(pathname, route.href);
         const content = (
           <>
             <Icon aria-hidden="true" className="size-5" />
@@ -65,7 +65,7 @@ function MenuLinks({ items, pathname, cartCount, onNavigate }: {
             {route.status === "available" ? (
               <Link
                 href={route.href}
-                aria-current={current ? "page" : undefined}
+                aria-current={current}
                 className={cn(
                   buttonVariants({ variant: "ghost" }),
                   rowClassName,

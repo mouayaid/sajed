@@ -7,7 +7,7 @@ export type NavigationEntry = Readonly<{
 export const storefrontRoutes = {
   home: { label: "Startseite", href: "/", status: "available" },
   products: { label: "Alle Produkte", href: "/produkte", status: "available" },
-  categories: { label: "Kategorien", href: "/kategorien", status: "planned" },
+  categories: { label: "Kategorien", href: "/kategorien", status: "available" },
   newArrivals: { label: "Neuheiten", href: "/neuheiten", status: "planned" },
   bestsellers: { label: "Bestseller", href: "/bestseller", status: "planned" },
   offers: { label: "Angebote", href: "/angebote", status: "planned" },
@@ -17,6 +17,15 @@ export const storefrontRoutes = {
 } as const satisfies Record<string, NavigationEntry>;
 
 export const storefrontNavigation: readonly NavigationEntry[] = Object.values(storefrontRoutes);
+
+export function categoryHref(slug: string): `/kategorien/${string}` {
+  return `${storefrontRoutes.categories.href}/${encodeURIComponent(slug)}`;
+}
+
+export function getNavigationCurrent(pathname: string, href: NavigationEntry["href"]): "page" | "location" | undefined {
+  if (pathname === href) return "page";
+  if (href === storefrontRoutes.categories.href && pathname.startsWith(`${href}/`)) return "location";
+}
 
 export const legalRoutes = {
   imprint: { label: "Impressum", href: "/impressum", status: "planned" },

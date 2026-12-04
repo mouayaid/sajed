@@ -15,7 +15,7 @@ const footerGroups: readonly { id: string; title: string; entries: readonly Foot
     entries: [
       storefrontRoutes.home,
       storefrontRoutes.products,
-      { ...storefrontRoutes.categories, homeSection: "#kategorien" },
+      storefrontRoutes.categories,
       { ...storefrontRoutes.newArrivals, homeSection: "#neuheiten" },
       storefrontRoutes.bestsellers,
       storefrontRoutes.offers,
