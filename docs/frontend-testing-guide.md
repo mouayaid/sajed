@@ -24,6 +24,8 @@ Run the following commands from `frontend/`.
 | `npm run test:e2e -- e2e/header.spec.ts --project=firefox` | One spec in desktop Firefox |
 | `npm run test:e2e -- -g "locks background scrolling" --project=mobile-safari` | A single named test in iPhone 12 WebKit emulation |
 | `npm run test:e2e -- e2e/catalogue.spec.ts` | Catalogue route, pagination, navigation, and product cards across browser projects |
+| `npm run test:e2e -- e2e/catalogue-filters.spec.ts` | Filter forms, URL state and history, sorting, pagination, route scoping, empty results, and mobile drawer actions |
+| `npm run test:e2e -- e2e/catalogue-no-script.spec.ts` | Server-rendered results and native GET controls with JavaScript disabled in all five projects |
 | `npm run test:e2e -- e2e/categories.spec.ts` | Category cards, detail routes, navigation, query handling, and localized not-found coverage |
 | `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium -g "category"` | Category overview and detail at nine widths, plus category-card keyboard traversal |
 | `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium` | Homepage and catalogue viewport checks, the 1023–1024 px transition, and catalogue keyboard traversal |
@@ -38,9 +40,47 @@ WebKit link traversal can depend on the host's keyboard settings. Its skip-link 
 
 ## Catalogue route behavior
 
-`/produkte` serves the first page. `?page=2` serves the next 12 published products, with the newest products first and slug order breaking date ties. The summary counts the full collection, including sold-out items. The route redirects explicit `page=1`, invalid or repeated values, and pages past the end to the clean first-page URL. Page values must be positive safe integers in plain decimal notation. Other query keys and repeated values are carried through redirects and page links for future catalogue controls.
+`/produkte` serves the first page. `?page=2` serves the next 12 published products, with the newest products first and slug order breaking date ties. The summary counts the full collection, including sold-out items. The route redirects explicit `page=1`, invalid or repeated values, and pages past the end to the clean first-page URL. Page values must be positive safe integers in plain decimal notation. Unrelated query keys and repeated values carry through redirects and page links subject to the validation rules below.
 
-With the current in-memory service, the loading message covers request-time streaming and should be brief. The empty state renders when the service has zero published products. An unexpected exception reaches the route's German error boundary and retry control. Once a remote API is connected, exercise delayed responses, timeouts, server failures, and retry recovery through the UI as well as the successful empty response.
+The server resolves listing results before sending the page body. This makes the results available without the inline script React uses to reveal streamed content. During a client navigation, the current page can remain visible while the server responds. The empty state renders when the service has zero published products. An unexpected exception reaches the route's German error boundary and retry control. Once a remote API is connected, exercise delayed responses, timeouts, server failures, and retry recovery through the UI as well as the successful empty response.
+
+## Catalogue filters and sorting
+
+Applied filters and sort order live in the URL. Category detail routes always enforce direct membership in their route category. The category overview stays a navigation page.
+
+| Parameter | Accepted values and behavior |
+| --- | --- |
+| `category` | Repeat a visible category slug on `/produkte` to match any selected category. Unknown slugs and duplicates are removed. Category detail routes remove this parameter. |
+| `minPrice`, `maxPrice` | Nonnegative euro amounts in plain decimal notation with up to two fractional digits. The form accepts a German comma or a decimal point and canonicalizes to a point with trailing zeros removed. Thousands separators, currency signs, unsafe amounts, and repeated values are discarded for the affected bound. Reversed ranges clear both bounds on a direct URL or a native form submission. With JavaScript enabled, the form keeps the draft, explains the error, and focuses an invalid field. |
+| `inStock` | `true` applies the stock filter. Other or repeated values are omitted. |
+| `sort` | `price-asc`, `price-desc`, `name-asc`, or `name-desc`. Missing, default, unsupported, or repeated values use newest first and omit the parameter. |
+| `page` | Positive page number within the filtered results. The clean first-page URL omits the parameter. |
+
+Unrelated query data is limited to 32 key-value pairs, including repeated values, with up to 128 UTF-16 code units per key and 512 per value. The encoded query budget is 4,096 bytes for passthrough pairs, including separators. The normalizer visits keys in the order supplied by Next.js and values in their original order within each key. It discards oversized or excess pairs whole and retains later pairs that still fit. Catalogue parameters have their own validation and do not use this budget. Interactive controls carry passthrough data separately from native form fields so ordinary query names such as `reset` and `action` cannot interfere with sorting or reset.
+
+The catalogue proxy removes every occurrence of an exact, case-sensitive name owned by `Object.prototype`, plus `prototype`, using the original request URL. The rule covers names such as `constructor`, `__proto__`, `toString`, `valueOf`, and `hasOwnProperty`, including percent-encoded spellings. These names are reserved because Next.js builds an object when parsing page queries. They do not consume the passthrough budget and cannot be used for tracking on either listing route. The normalizer independently accepts only own data properties containing strings or arrays of strings. The proxy sends the canonical URL in an HTTP redirect before rendering, including for native GET submissions.
+
+Next.js reserves `_rsc` for its router cache key. It uses neither a passthrough slot nor encoded bytes. The proxy removes it from document URLs, including repeated and percent-encoded spellings. On internal router and prefetch requests, the proxy preserves a single key for Next.js to validate when the catalogue URL needs a redirect.
+
+Applying or removing a filter, resetting filters, or changing sorting returns to the first page. Reset preserves sort order and the category route. Pagination keeps the same filters and sorting, and a zero-result collection has no page links.
+
+The server filters published products before sorting, counting, and paging. Category selections use OR, while the route constraint, selected categories, price, and stock groups combine with AND. One active variant must satisfy both inclusive price bounds. Stock is evaluated at product level using total active-variant stock. Any positive total qualifies, including low stock. The price-matching variant can differ from the in-stock variant. Price sorting uses the lowest active variant price in either direction, with unpriced products last. Names use German collation and slugs break sort ties.
+
+At 1024 px the filter Sheet gives way to a sidebar. The mobile drawer uses the shared Sheet for focus containment, Escape and backdrop dismissal, scroll locking, and focus return. Sorting sits outside the Sheet. Product columns depend on the remaining results width, so the 1024 px listing uses three columns beside its sidebar. Sort and desktop Apply retain focus during updates. When an update removes the focused chip, including through Back or Forward, focus goes to the next chip, the previous chip if it was last, or the sort control if the list is empty. Resetting from zero results moves focus to sort when the focused reset link disappears. Focus stays where the user moved it if another control already owns it.
+
+The committed URL determines applied filters. During client-side navigation, unsaved category, price, and stock edits survive page, sort, and tracking changes while the listing path and applied filters stay the same. Apply submits the current draft and returns to the first page. The form synchronizes when the applied filters change, including after chip removal or reset.
+
+Browser Back and Forward may restore a category's own cached unsaved filter draft. Each category route keeps its draft separate. A full browser reload restores the applied filter values from the URL.
+
+With JavaScript disabled, both listings show results, including filtered and zero-result URLs, and expose native GET forms for filter and sort, ordinary pagination links, and reset links. Browsers supporting the `scripting` media feature show the filter form inline at phone widths. The drawer, automatic sorting on selection, client-side validation messages, and in-page focus restoration require JavaScript. Without it, select a sort order and submit it using **Sortierung anwenden**. Category detail has no pagination links with the current fixtures because every category fits on one page.
+
+The Node tests exercise normalization, cent precision, passthrough boundaries, direct category constraints, multi-category unions, combined filters, and filtering before pagination. Browser coverage includes keyboard focus, conflicting query names, excessive passthrough data, and history restoration. Sidebar scenarios run in the three desktop browser projects. The drawer scenario runs in all five projects, including the phone profiles at their native viewport widths. A future REST adapter should send selected category slugs, integer cent bounds, stock and sort options, and the requested page to the backend. The backend should return the filtered total and page together.
+
+### Remaining manual pre-launch checks
+
+- Verify result-count and price-error announcements with a screen reader.
+- Verify keyboard focus after history navigation and check that focus indicators remain visible with text zoom and forced colors.
+- Check filter Sheet scrolling, dismissal, and touch targets on physical iOS and Android devices.
 
 ## Category route behavior
 
@@ -50,7 +90,30 @@ The desktop, mobile, and footer category links open the overview. They use `aria
 
 Category product queries include products assigned directly to that category, including secondary assignments and published sold-out products. A parent category does not inherit products from its descendants. The service counts each matching product once, then sorts by newest first with a slug tie-breaker before slicing the results. Category pages reuse the 12-product page size, query normalization, and previous, next, and numbered links from `/produkte`.
 
-The largest category in the current fixtures has eight products. Each category uses its own title and description across its page URLs. Keeping category metadata independent of the page query lets Next.js include it in the prerendered shell. The category browser tests verify the one-page UI and invalid page redirects. Controlled Node fixtures verify two category pages, totals and boundaries, hierarchy visibility, repeated memberships, and zero results. An empty service result shows the empty state and unexpected service errors reach the category error boundary. When replacing the mock service with a REST adapter, keep slug resolution, visibility, direct membership counts, stable sorting, and pagination on the server.
+The largest category in the current fixtures has eight products. Each category uses its own title and description across its page URLs. The category browser tests verify the one-page UI and invalid page redirects. Controlled Node fixtures verify two category pages, totals and boundaries, hierarchy visibility, repeated memberships, and zero results. An empty service result shows the empty state and unexpected service errors reach the category error boundary. When replacing the mock service with a REST adapter, keep slug resolution, visibility, direct membership counts, stable sorting, and pagination on the server.
+
+## Catalogue JavaScript measurements
+
+The category overview owns its loading markup and has no dependency on the listing module. The homepage and overview do not directly require the filter controls. Next.js can still fetch the controls on those pages through visible desktop navigation links. The footer's product link waits for activation, so ordinary desktop navigation can still warm the product route while a footer entering view during a phone navigation does not start the same request.
+
+The Task 13.2 production measurements use five cold Chromium 159.0.8154.6 contexts per route at 1440 × 900, with the same network-idle and font-ready window as the Task 12 audit. Each same-origin Next.js script path counts once. Each decoded response is recompressed separately at gzip level 9. Direct bytes match script URLs declared by the HTML and a diagnostic load that blocks only prefetch requests. The ordinary runs keep prefetch enabled. The measurements exclude HTML, inline scripts, RSC payloads, styles, and fonts. [Cold Chromium collection method](storefront-foundation-audit.md#performance)
+
+| Route | HTTP | Direct gzip bytes | Additional prefetch gzip bytes | Total unique gzip bytes | Filter controls chunk |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `/` | 200 | 185,652 | 0–10,792 | 185,652–196,444 | Prefetched in four of five runs |
+| `/kategorien` | 200 | 186,206 | 10,238 | 196,444 | Prefetched |
+| `/produkte` | 200 | 190,263 | 6,181 | 196,444 | Direct |
+| `/kategorien/haushalt-wohnen` | 200 | 190,253 | 6,191 | 196,444 | Direct |
+| `/produkte/keramik-tasse` | 404 | 135,498 | 0 | 135,498 | Absent |
+| `/impressum` | 404 | 135,498 | 0 | 135,498 | Absent |
+
+Task 13.2 bundled the filter controls in `0ji8zxuyoq7bi.js` (9,674 gzip bytes). The Task 13.3 build replaces that chunk with `18g0iz7crulz7.js` (9,682 gzip bytes), an increase of 8 bytes. No other JavaScript chunk changed. The homepage and category overview still omit the controls from their initial HTML. The product detail and legal routes in the sample are planned. Their figures measure the current 404 response.
+
+### Mobile Safari prefetch investigation
+
+The independent Task 13.1 review recorded one Mobile Safari failure when Next.js reported a same-origin `/produkte` RSC prefetch error during category navigation. The category content and destinations passed their assertions. Task 13.2 reproduced that error in three of ten runs before the footer adjustment and in none of sixteen runs at `f50cc37`. All sixteen repeats passed after removing automatic prefetch from the footer's product link. This isolates a prefetch path associated with the failure. The trace did not establish whether WebKit cancelled the fetch during document navigation or why it used an access-control error. The category test still fails on browser errors.
+
+A separate desktop WebKit trace recorded the same class of error for homepage and category prefetches during an immediate programmatic reload. The catalogue regression now reloads after its interaction flow to check that the committed URL and results survive a full reload. It still asserts that the browser reported no errors. All ten repeated runs of the two query regressions passed with that sequence. A reload during an in-flight prefetch remains a separate timing case.
 
 ## Start the correct server and avoid port conflicts
 

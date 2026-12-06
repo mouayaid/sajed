@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { Container } from "@/components/layout/container";
 import { CatalogueBreadcrumbs } from "@/components/storefront/catalogue-breadcrumbs";
-import { CatalogueListing, CatalogueLoading } from "@/components/storefront/catalogue-listing";
+import { CatalogueListing } from "@/components/storefront/catalogue-listing";
 import { storefrontRoutes } from "@/config/navigation";
 import { parseCataloguePage } from "@/lib/catalogue-pagination";
 import { formatNumber } from "@/lib/format";
@@ -10,8 +9,11 @@ import { formatNumber } from "@/lib/format";
 const title = storefrontRoutes.products.label;
 const description = "Entdecke das vielfältige Produktsortiment von SAJED für Haushalt, Freizeit, Mode, Zubehör und deinen Alltag.";
 
+export const instant = false;
+
 export async function generateMetadata({ searchParams }: PageProps<"/produkte">): Promise<Metadata> {
-  const page = parseCataloguePage((await searchParams).page) ?? 1;
+  const query = await searchParams;
+  const page = parseCataloguePage(Object.getOwnPropertyDescriptor(query, "page")?.value) ?? 1;
 
   return { title: page === 1 ? title : `${title} – Seite ${formatNumber(page)}`, description };
 }
@@ -26,9 +28,7 @@ export default function CataloguePage({ searchParams }: PageProps<"/produkte">) 
           Entdecke unser vielfältiges Sortiment und finde passende Produkte für deinen Alltag.
         </p>
       </div>
-      <Suspense fallback={<CatalogueLoading>Produkte werden geladen …</CatalogueLoading>}>
-        <CatalogueListing pathname={storefrontRoutes.products.href} searchParams={searchParams} />
-      </Suspense>
+      <CatalogueListing pathname={storefrontRoutes.products.href} searchParams={searchParams} />
     </Container>
   );
 }

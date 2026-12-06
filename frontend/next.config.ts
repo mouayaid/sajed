@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  skipProxyUrlNormalize: true,
   turbopack: {
     root: __dirname,
     rules: {
