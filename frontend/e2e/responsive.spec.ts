@@ -7,6 +7,30 @@ const viewports = [
   [768, 1024], [820, 1180], [1024, 768], [1280, 800], [1440, 900], [1920, 1080],
 ] as const;
 
+test('keeps the gallery selection visible after keyboard focus leaves in forced colors', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/produkte/aufbewahrungskorb');
+
+  const gallery = page.getByRole('region', { name: 'Produktbilder' });
+  const first = gallery.getByRole('radio').first();
+  const second = gallery.getByRole('radio').nth(1);
+  const thumbnails = gallery.locator('label');
+  await expect(first).toBeChecked();
+  await expect(thumbnails.first()).toHaveCSS('border-top-style', 'double');
+
+  await first.press('ArrowRight');
+  await expect(second).toBeChecked();
+  await expect(second).toBeFocused();
+  await expect(thumbnails.nth(1)).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('navigation', { name: catalogue.breadcrumb }).getByRole('link').last()).toBeFocused();
+
+  await expect(thumbnails.nth(1)).toHaveCSS('outline-style', 'none');
+  await expect(thumbnails.first()).toHaveCSS('border-top-style', 'solid');
+  await expect(thumbnails.nth(1)).toHaveCSS('border-top-style', 'double');
+  await expect(thumbnails.nth(1)).toHaveCSS('border-top-width', '4px');
+});
+
 async function firstRowColumns(items: Locator) {
   return items.evaluateAll((elements) => {
     const positions = elements.map((element) => element.getBoundingClientRect().top);
@@ -237,10 +261,13 @@ test('uses the skip link and reaches pagination in keyboard order with visible f
   await expect(pagination).toBeVisible();
 
   const next = pagination.getByRole('link', { name: catalogue.next });
+  const productLinks = main.getByRole('article').getByRole('link');
+  await expect(productLinks).toHaveCount(12);
   for (const link of [
     breadcrumb.getByRole('link', { name: header.home }),
     main.getByRole('button', { name: filters.filter, exact: true }),
     main.getByRole('combobox', { name: filters.sort }),
+    ...await productLinks.all(),
     pagination.getByRole('link', { name: catalogue.secondPage }),
     next,
   ]) {

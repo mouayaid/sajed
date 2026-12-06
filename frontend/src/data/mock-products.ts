@@ -3,7 +3,7 @@ import { mockCategoryIds as categories } from "./mock-categories";
 
 type VariantDetails = Partial<Pick<ProductVariant, "selectedOptions" | "isDefault" | "isActive">>;
 type ProductFixture = Omit<Product, "images" | "options" | "status" | "isFeatured" | "updatedAt"> &
-  Partial<Pick<Product, "options" | "isFeatured" | "updatedAt">>;
+  Partial<Pick<Product, "images" | "options" | "isFeatured" | "updatedAt">>;
 
 function variant(code: string, priceCents: number, stockQuantity: number, details: VariantDetails = {}): ProductVariant {
   return {
@@ -33,7 +33,7 @@ function defineProduct(fixture: ProductFixture): Product {
   };
 }
 
-// Fictional development mock data. Prices are EUR cents and image collections are intentionally empty.
+// Fictional development mock data. Prices are EUR cents. Sample imagery is illustrative.
 export const mockProducts: readonly Product[] = [
   defineProduct({
     id: "prd_001",
@@ -61,6 +61,13 @@ export const mockProducts: readonly Product[] = [
     shortDescription: "Ordnung für Schublade, Kommode oder Ablage.",
     description: "Drei offene Fächer geben Schlüsseln, Stiften und kleinen Haushaltsgegenständen einen festen Platz.",
     categoryIds: [categories.home, categories.office],
+    images: [{
+      id: "bambus-organizer-front",
+      src: "/images/products/bambus-organizer.webp",
+      alt: "Bambus-Organizer mit drei offenen Fächern, schräg von oben",
+      displayOrder: 1,
+      isPrimary: true,
+    }],
     attributes: [{ name: "Material", value: "Bambus" }, { name: "Maße", value: "26 × 16 × 5 cm" }],
     variants: [variant("0201", 1890, 14)],
     createdAt: "2026-01-09T09:00:00+01:00",
@@ -72,6 +79,22 @@ export const mockProducts: readonly Product[] = [
     shortDescription: "Geflochtener Korb für Kleinigkeiten im Regal.",
     description: "Das geflochtene Baumwollseil gibt dem Korb eine weiche Haptik. Je nach Größe finden darin Waschlappen, Spielzeug oder Handarbeitsmaterial Platz.",
     categoryIds: [categories.home],
+    images: [
+      {
+        id: "aufbewahrungskorb-front",
+        src: "/images/products/aufbewahrungskorb-front.webp",
+        alt: "Naturweißer Aufbewahrungskorb aus geflochtener Baumwolle",
+        displayOrder: 1,
+        isPrimary: true,
+      },
+      {
+        id: "aufbewahrungskorb-detail",
+        src: "/images/products/aufbewahrungskorb-detail.webp",
+        alt: "Detailansicht des geflochtenen Korbrands",
+        displayOrder: 2,
+        isPrimary: false,
+      },
+    ],
     attributes: [{ name: "Material", value: "Baumwolle" }, { name: "Farbe", value: "Naturweiß" }],
     options: [option("size", "Größe", [["small", "Klein (20 cm)"], ["large", "Groß (28 cm)"]])],
     variants: [

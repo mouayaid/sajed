@@ -150,13 +150,14 @@ test('shows variant prices, stock and image placeholders without unexpected brow
 
   await page.goto(path);
   const { cards, pagination } = catalogueControls(page);
-  for (const { name, price, stock, action } of products.newArrivals) {
+  for (const { name, slug, price, stock, action } of products.newArrivals) {
     const card = cards.filter({ has: page.getByRole('heading', { name, exact: true }) });
     await expect(card.getByText(price, { exact: true })).toBeVisible();
     await expect(card.getByText(availability[stock], { exact: true })).toBeVisible();
     await expect(card.getByText(products.imagePlaceholder, { exact: true })).toBeVisible();
     await expect(card.getByRole('button', { name: products.actions[action], exact: true })).toBeDisabled();
-    await expect(card.getByRole('link')).toHaveCount(0);
+    await expect(card.getByRole('link')).toHaveCount(1);
+    await expect(card.getByRole('link', { name, exact: true })).toHaveAttribute('href', `/produkte/${slug}`);
   }
 
   await pagination.getByRole('link', { name: catalogue.next }).click();

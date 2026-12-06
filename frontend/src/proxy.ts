@@ -1,11 +1,30 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cataloguePageHref } from "./lib/catalogue-pagination";
 import { isReservedCatalogueQueryKey, prepareCatalogueListingQuery, validCataloguePage } from "./lib/catalogue-query";
+import { productNotFoundResponse } from "./lib/product-not-found";
 import { catalogService } from "./services/catalog.service";
 
 export async function proxy(request: NextRequest) {
-  // Inspect the original URL before App Router searchParams is built as an object.
   const url = new URL(request.url);
+  if (url.pathname.startsWith("/produkte/")) {
+    // App Router renders its own fallback for client navigation. Documents need
+    // a status and body before a Cache Components response can start streaming.
+    if (request.headers.get("rsc") === "1") return NextResponse.next();
+    const slug = url.pathname.slice("/produkte/".length).replace(/\/$/, "");
+    if (!slug) return NextResponse.next();
+    let decodedSlug: string;
+    try {
+      decodedSlug = decodeURIComponent(slug);
+    } catch {
+      return productNotFoundResponse(request.method);
+    }
+
+    return (await catalogService.getProductBySlug(decodedSlug))
+      ? NextResponse.next()
+      : productNotFoundResponse(request.method);
+  }
+
+  // Inspect the original URL before App Router searchParams is built as an object.
   const entries = new Map<string, string[]>();
   // Keep the framework's key separate so Next.js can validate it on internal requests.
   const rscKeys = url.searchParams.getAll("_rsc");
@@ -49,5 +68,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/produkte", "/kategorien/:slug"],
+  matcher: ["/produkte", "/produkte/:slug", "/kategorien/:slug"],
 };

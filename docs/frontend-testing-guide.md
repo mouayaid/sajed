@@ -19,6 +19,8 @@ Run the following commands from `frontend/`.
 | Command | What it runs |
 | --- | --- |
 | `npm run test:catalogue` | Node test suite for mock catalogue data, inventory, pricing, queries, pagination, and page URL normalization |
+| `npm run test:site-origin` | Accepted and rejected `SAJED_SITE_URL` values |
+| `npm run test:site-origin:production` | Build and startup configuration rejection and production metadata checks after a successful `npm run build` |
 | `npm run test:e2e` | Full browser regression suite |
 | `npm run test:e2e:chromium` | Desktop Chromium project, including the responsive matrix |
 | `npm run test:e2e -- e2e/header.spec.ts --project=firefox` | One spec in desktop Firefox |
@@ -26,8 +28,10 @@ Run the following commands from `frontend/`.
 | `npm run test:e2e -- e2e/catalogue.spec.ts` | Catalogue route, pagination, navigation, and product cards across browser projects |
 | `npm run test:e2e -- e2e/catalogue-filters.spec.ts` | Filter forms, URL state and history, sorting, pagination, route scoping, empty results, and mobile drawer actions |
 | `npm run test:e2e -- e2e/catalogue-no-script.spec.ts` | Server-rendered results and native GET controls with JavaScript disabled in all five projects |
+| `npm run test:e2e -- e2e/product-detail.spec.ts` | Product navigation, metadata, 404s, image gallery, responsive layout, and JavaScript-disabled product content |
 | `npm run test:e2e -- e2e/categories.spec.ts` | Category cards, detail routes, navigation, query handling, and localized not-found coverage |
 | `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium -g "category"` | Category overview and detail at nine widths, plus category-card keyboard traversal |
+| `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium -g "forced colors"` | Native gallery selection and its persistent visual indicator after keyboard focus leaves |
 | `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium` | Homepage and catalogue viewport checks, the 1023–1024 px transition, and catalogue keyboard traversal |
 | `npm run test:e2e -- --list` | Project and test inventory without launching browsers |
 | `npm run lint` | ESLint |
@@ -92,6 +96,32 @@ Category product queries include products assigned directly to that category, in
 
 The largest category in the current fixtures has eight products. Each category uses its own title and description across its page URLs. The category browser tests verify the one-page UI and invalid page redirects. Controlled Node fixtures verify two category pages, totals and boundaries, hierarchy visibility, repeated memberships, and zero results. An empty service result shows the empty state and unexpected service errors reach the category error boundary. When replacing the mock service with a REST adapter, keep slug resolution, visibility, direct membership counts, stable sorting, and pagination on the server.
 
+## Product detail route behavior
+
+`/produkte/[slug]` resolves an exact published slug through the catalogue service. Published sold-out products still have a detail page. For unknown, draft, and archived products, a narrowly matched Proxy check returns an HTTP 404 document before streaming starts. The document keeps the requested URL and includes German copy, a `noindex` directive, and a link to the product listing. It works without JavaScript. Client-side navigation uses the App Router not-found boundary.
+
+Product names link from homepage, catalogue, and category cards. The breadcrumb links to Startseite, Produkte, and the first visible category assigned to the product, when one exists. Metadata uses the product name and available description. Canonical paths omit tracking parameters.
+
+The page uses the catalogue’s German price and stock labels. Where supplied, it shows the product description and attributes. It shows a SKU when the product has a single active variant. It has no variant selection or cart actions. The gallery stacks above the product information below 1024 px and appears beside it at wider widths. It uses the shared light and dark theme tokens and reserves a square image area for every gallery state.
+
+The mock photos illustrate two fixture products. `aufbewahrungskorb` has two images, `bambus-organizer` has one, and the remaining fixtures use the shared image placeholder. The gallery uses native radio controls for multiple images. A double border marks the chosen thumbnail in forced colors and remains visible after focus moves away. Browser coverage includes keyboard selection and focus, touch target dimensions, a 320–1440 px viewport range, and gallery and breadcrumb use with JavaScript disabled.
+
+Before launch, check thumbnail announcements and selected state with a screen reader, check keyboard focus with text zoom and forced colors, and try the gallery on physical iOS and Android devices.
+
+### Canonical deployment origin
+
+`SAJED_SITE_URL` is optional for local development. An unset or empty value produces a root-relative product canonical such as `/produkte/bambus-organizer`. Production deployments should set the same public storefront origin for `next build` and `next start`. Category pages retain their existing title and description without a product canonical.
+
+Use an absolute HTTP(S) origin such as `https://shop.example` or `http://localhost:4300`. An optional trailing slash is normalized. Values with a missing scheme or hostname, unsupported protocols, non-root paths, query strings, fragments, credentials, or malformed URLs are rejected. Next.js validates the value when loading configuration at build time and again at startup. Invalid values exit with a `SAJED_SITE_URL` configuration error before serving requests, even if the build used a valid origin.
+
+Run `npm run test:site-origin` for the format checks. For the lifecycle checks, first run `npm run build` with a valid origin, then run `npm run test:site-origin:production`. The production check reuses that build to exercise valid, absent, and invalid startup settings. It also verifies that an invalid build fails before replacing the existing build output.
+
+### Product detail JavaScript measurements
+
+In the Task 14 production build, sample detail pages declared 225,541 gzip bytes of JavaScript in their HTML, including shared storefront scripts and the legacy polyfill. The homepage, category overview, product listing, and household category listing each declared 195 fewer gzip bytes than the Task 13 baseline. These figures sum each HTML-listed script once at gzip level 9 and exclude prefetch, images, and styles. The gallery has no client module, the detail pages omit the listing filter controls chunk, and the direct 404 document uses no JavaScript.
+
+The Task 14.1 build declared 225,511 gzip bytes for the sample detail page. The shared stylesheet grew by 55 gzip bytes with the forced-colors rule. The gallery still has no client module.
+
 ## Catalogue JavaScript measurements
 
 The category overview owns its loading markup and has no dependency on the listing module. The homepage and overview do not directly require the filter controls. Next.js can still fetch the controls on those pages through visible desktop navigation links. The footer's product link waits for activation, so ordinary desktop navigation can still warm the product route while a footer entering view during a phone navigation does not start the same request.
@@ -107,7 +137,7 @@ The Task 13.2 production measurements use five cold Chromium 159.0.8154.6 contex
 | `/produkte/keramik-tasse` | 404 | 135,498 | 0 | 135,498 | Absent |
 | `/impressum` | 404 | 135,498 | 0 | 135,498 | Absent |
 
-Task 13.2 bundled the filter controls in `0ji8zxuyoq7bi.js` (9,674 gzip bytes). The Task 13.3 build replaces that chunk with `18g0iz7crulz7.js` (9,682 gzip bytes), an increase of 8 bytes. No other JavaScript chunk changed. The homepage and category overview still omit the controls from their initial HTML. The product detail and legal routes in the sample are planned. Their figures measure the current 404 response.
+Task 13.2 bundled the filter controls in `0ji8zxuyoq7bi.js` (9,674 gzip bytes). The Task 13.3 build replaces that chunk with `18g0iz7crulz7.js` (9,682 gzip bytes), an increase of 8 bytes. No other JavaScript chunk changed. The homepage and category overview still omit the controls from their initial HTML. The table records Task 13.2 behavior, when both the sample product detail and legal URLs returned 404. Task 14 adds the [product detail route](#product-detail-route-behavior).
 
 ### Mobile Safari prefetch investigation
 
