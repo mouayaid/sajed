@@ -10,6 +10,7 @@ SAJED is an e-commerce platform under active development for the German market. 
 - Typed mock products and categories, with variant stock, euro pricing, filtering, sorting, and pagination in the catalogue service.
 - Server-rendered product listing at `/produkte`, with URL-based pagination and catalogue links in the desktop navigation, mobile drawer, and footer.
 - Category browsing at `/kategorien` and `/kategorien/[slug]`, with product counts, breadcrumbs, and links from the homepage and global navigation.
+- Shareable product filters and sorting on `/produkte` and category detail pages, with removable filters, a mobile filter drawer, and native controls when JavaScript is disabled.
 - Reusable product and category cards, grids, and supporting price and availability components.
 - Accessibility features including semantic landmarks, a keyboard skip link, labelled controls, and an accessible modal drawer.
 - Automated catalogue and browser regression tests, including responsive layout and keyboard interaction coverage.
@@ -96,7 +97,7 @@ Task 10 recorded passing lint, type checking, and a production build, as well as
 ## Development roadmap
 
 1. Define the catalogue and inventory API contracts, then establish the ASP.NET Core and PostgreSQL foundation.
-2. Connect the storefront to the API and extend product discovery with filtering, search, and product detail pages.
+2. Connect the storefront to the API and extend product discovery with search and product detail pages.
 3. Build account, basket, checkout, payment, and order flows.
 4. Add Docker-based development infrastructure and GitHub Actions validation, then prepare deployment and operational checks.
 

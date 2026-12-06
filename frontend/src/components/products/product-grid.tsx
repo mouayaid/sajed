@@ -13,7 +13,7 @@ type ProductGridProps = {
 };
 
 const imageSizes = {
-  catalogue: "(min-width: 1440px) 336px, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, (min-width: 360px) 50vw, 100vw",
+  catalogue: "(min-width: 1440px) 260px, (min-width: 1280px) 21vw, (min-width: 1024px) 24vw, (min-width: 768px) 33vw, (min-width: 360px) 50vw, 100vw",
   collection: "(min-width: 1440px) 336px, (min-width: 1024px) 25vw, (min-width: 360px) 50vw, 100vw",
 };
 
@@ -32,8 +32,10 @@ export function ProductGrid({ products, categories = [], className, headingAs, l
     <ul
       role="list"
       className={cn(
-        "grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-4 lg:gap-5",
-        layout === "catalogue" && "md:grid-cols-3",
+        "grid grid-cols-1 gap-3 sm:gap-4 lg:gap-5",
+        layout === "catalogue"
+          ? "@min-[325px]:grid-cols-2 @min-[620px]:grid-cols-3 @min-[850px]:grid-cols-4"
+          : "min-[360px]:grid-cols-2 lg:grid-cols-4",
         className,
       )}
     >

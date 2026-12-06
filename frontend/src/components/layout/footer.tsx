@@ -48,7 +48,11 @@ function FooterDestination({ entry }: { entry: FooterEntry }) {
 
   if (entry.status === "available") {
     return (
-      <CurrentPageLink href={entry.href} className={linkClassName}>
+      <CurrentPageLink
+        href={entry.href}
+        prefetch={entry.href === storefrontRoutes.products.href ? false : undefined}
+        className={linkClassName}
+      >
         {entry.label}
       </CurrentPageLink>
     );

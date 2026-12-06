@@ -4,6 +4,7 @@ import { storeConfig } from "../src/config/store";
 import { mockCategories } from "../src/data/mock-categories";
 import { mockProducts } from "../src/data/mock-products";
 import { cataloguePageHref, parseCataloguePage } from "../src/lib/catalogue-pagination";
+import { cataloguePassthroughLimits, formatPriceParam, normalizeCatalogueQuery, parseEuroCents, resetCatalogueFilters } from "../src/lib/catalogue-query";
 import { formatCurrency } from "../src/lib/format";
 import {
   formatProductPrice,
@@ -56,6 +57,132 @@ test("builds clean page links while retaining repeated, empty, and encoded query
   assert.equal(cataloguePageHref("/produkte", query, 1), "/produkte?tag=Gr%C3%BCn+%26+Blau&tag=Natur&empty=");
   assert.equal(cataloguePageHref("/produkte", query, 2), "/produkte?tag=Gr%C3%BCn+%26+Blau&tag=Natur&empty=&page=2");
   assert.equal(cataloguePageHref("/produkte", { page: "1" }, 1), "/produkte");
+});
+
+test("parses euro bounds as safe integer cents and formats canonical URL amounts", () => {
+  for (const [input, cents, canonical] of [
+    [" 012,90 ", 1290, "12.9"], ["0", 0, "0"], ["12.09", 1209, "12.09"],
+    ["90071992547409,91", Number.MAX_SAFE_INTEGER, "90071992547409.91"],
+  ] as const) {
+    assert.equal(parseEuroCents(input), cents);
+    assert.equal(formatPriceParam(cents), canonical);
+  }
+  for (const invalid of ["-1", "€10", "1,111", "1.234,56", "1e2", "10.", ["10", "20"], "90071992547409.92"]) {
+    assert.equal(parseEuroCents(invalid), null);
+  }
+  assert.equal(parseEuroCents(undefined), undefined);
+  assert.equal(parseEuroCents("  "), undefined);
+});
+
+test("normalizes repeated, invalid and default filter parameters without losing unrelated values", () => {
+  const categories = ["geschenke", "mode-accessoires"];
+  const query = {
+    category: ["geschenke", "missing", "geschenke", "mode-accessoires"],
+    minPrice: "20,00", maxPrice: "10", inStock: ["true", "false"], sort: "newest", tag: ["a", "b"], page: "2",
+  };
+  const state = normalizeCatalogueQuery(query, categories);
+  assert.equal(state.needsRedirect, true);
+  assert.deepEqual(state.categorySlugs, categories);
+  assert.deepEqual(state.priceErrors, { min: true, max: true, reversed: true });
+  assert.equal(state.inStockOnly, false);
+  assert.equal(state.sort, "newest");
+  assert.equal(cataloguePageHref("/produkte", state.canonical, 2), "/produkte?tag=a&tag=b&category=geschenke&category=mode-accessoires&page=2");
+  assert.equal(normalizeCatalogueQuery(state.canonical, categories).needsRedirect, false);
+
+  const category = normalizeCatalogueQuery({ category: "geschenke", minPrice: "oops", maxPrice: "5.5", sort: "price-desc", inStock: "true" }, []);
+  assert.equal(category.minPriceCents, undefined);
+  assert.equal(category.maxPriceCents, 550);
+  assert.equal(category.inStockOnly, true);
+  assert.equal(cataloguePageHref("/kategorien/geschenke", category.canonical, 1), "/kategorien/geschenke?maxPrice=5.5&inStock=true&sort=price-desc");
+  assert.equal(cataloguePageHref("/kategorien/geschenke", resetCatalogueFilters(category.canonical), 1), "/kategorien/geschenke?sort=price-desc");
+});
+
+test("preserves repeated tracking values and unrelated names that overlap native form properties", () => {
+  const query = {
+    requestSubmit: "campaign", reset: "analytics", submit: "source", action: "share",
+    method: "tag", elements: "tile", tag: ["a", "b"],
+  };
+  const { canonical, needsRedirect } = normalizeCatalogueQuery(query, []);
+  assert.equal(needsRedirect, false);
+  assert.equal(cataloguePageHref("/produkte", canonical, 1),
+    "/produkte?requestSubmit=campaign&reset=analytics&submit=source&action=share&method=tag&elements=tile&tag=a&tag=b");
+});
+
+test("limits passthrough pair count and string lengths without counting catalogue parameters", () => {
+  assert.deepEqual(cataloguePassthroughLimits, { pairs: 32, keyLength: 128, valueLength: 512, encodedBytes: 4096 });
+  const key = "k".repeat(128);
+  const value = "v".repeat(512);
+  const query = {
+    [key + "k"]: "oversized key",
+    [key]: [value + "v", value],
+    tag: Array.from({ length: 33 }, (_, index) => String(index)),
+    category: ["geschenke", "mode-accessoires"],
+    minPrice: "10", maxPrice: "20", inStock: "true", sort: "price-desc", page: "2",
+  };
+  const state = normalizeCatalogueQuery(query, query.category);
+  assert.equal(state.needsRedirect, true);
+  assert.deepEqual(state.canonical[key], [value]);
+  assert.equal(state.canonical[key + "k"], undefined);
+  assert.deepEqual(state.canonical.tag, query.tag.slice(0, 31));
+  assert.deepEqual(state.categorySlugs, query.category);
+  assert.equal(state.minPriceCents, 1000);
+  assert.equal(state.maxPriceCents, 2000);
+  assert.equal(state.inStockOnly, true);
+  assert.equal(state.sort, "price-desc");
+  assert.equal(state.canonical.page, "2");
+  assert.equal(normalizeCatalogueQuery(state.canonical, query.category).needsRedirect, false);
+});
+
+test("rejects own prototype names before counting passthrough pairs", () => {
+  const reserved = ["constructor", "__proto__", "prototype", "toString", "valueOf", "hasOwnProperty"];
+  const tag = Array.from({ length: 33 }, (_, index) => String(index));
+  const input = Object.fromEntries([
+    ...reserved.map((key) => [key, ["first", "second"]]),
+    ["tag", tag],
+    ["inStock", "true"],
+  ]);
+  const result = normalizeCatalogueQuery(input, []);
+  assert.equal(result.needsRedirect, true);
+  assert.equal(result.inStockOnly, true);
+  assert.deepEqual(result.canonical.tag, tag.slice(0, 32));
+  assert.ok(reserved.every((key) => !Object.hasOwn(result.canonical, key)));
+  assert.equal(normalizeCatalogueQuery(result.canonical, []).needsRedirect, false);
+});
+
+test("validates runtime values without reading inherited properties or accessors", () => {
+  const input: Record<string, unknown> = Object.assign(Object.create({ sort: "price-desc", category: ["geschenke"], inherited: "no" }), {
+    page: 2,
+    minPrice: { value: "10" },
+    maxPrice: "22",
+    inStock: true,
+    mixed: ["first", function unexpected() {}],
+    sparse: Array(1),
+    nil: null,
+    nested: [["first"]],
+    tag: ["first", ""],
+  });
+  Object.defineProperty(input, "accessor", { enumerable: true, get: () => assert.fail("query getter invoked") });
+  const result = normalizeCatalogueQuery(input, ["geschenke"]);
+  assert.equal(result.needsRedirect, true);
+  assert.equal(result.sort, "newest");
+  assert.deepEqual(result.categorySlugs, []);
+  assert.equal(result.inStockOnly, false);
+  assert.equal(result.maxPriceCents, 2200);
+  assert.equal(cataloguePageHref("/produkte", result.canonical, 1), "/produkte?tag=first&tag=&maxPrice=22");
+  assert.equal(normalizeCatalogueQuery(result.canonical, []).needsRedirect, false);
+});
+
+test("bounds encoded query bytes including separators and keeps later values that fit", () => {
+  const first = "ä".repeat(512);
+  const longer = "b".repeat(512);
+  const exact = "c".repeat(504);
+  const query = { x: [first, longer, longer, exact, "last"], category: "geschenke" };
+  const state = normalizeCatalogueQuery(query, ["geschenke"]);
+  // x= plus 512 encoded umlauts is 3074 bytes, leaving 1022 with the separators.
+  assert.deepEqual(state.canonical.x, [first, longer, exact]);
+  assert.equal(cataloguePageHref("/produkte", { x: state.canonical.x }, 1).split("?")[1].length, 4096);
+  assert.equal(state.needsRedirect, true);
+  assert.equal(normalizeCatalogueQuery(state.canonical, ["geschenke"]).needsRedirect, false);
 });
 
 test("paginates all published products without overlap and includes sold-out inventory", async () => {
@@ -314,6 +441,34 @@ test("price filters require one active variant inside both inclusive bounds", as
   for (const [availability, count] of [["in-stock", 15], ["low-stock", 4], ["out-of-stock", 5], ["unavailable", 0]] as const) {
     assert.equal((await catalogService.getProducts({ availability })).totalItems, count);
   }
+});
+
+test("combines category OR with stock and inclusive price AND before sorting and pagination", async () => {
+  const selected = ["haushalt-wohnen", "geschenke", "haushalt-wohnen"];
+  const onlyHousehold = await catalogService.getProducts({ categorySlugs: ["haushalt-wohnen"] });
+  assert.equal(onlyHousehold.totalItems, 8);
+  const union = await catalogService.getProducts({ categorySlugs: selected });
+  assert.equal(union.totalItems, 11);
+  assertUnique(slugs(union.items));
+  assert.ok(union.items.some(({ slug }) => slug === "schluesselanhaenger"));
+
+  const query = { categorySlugs: selected, minPriceCents: 1190, maxPriceCents: 1990, inStockOnly: true, sort: "price-asc", pageSize: 2 } as const;
+  const first = await catalogService.getProducts(query);
+  const second = await catalogService.getProducts({ ...query, page: 2 });
+  assert.deepEqual(slugs(first.items), ["duftkerze", "keramik-tasse"]);
+  assert.deepEqual(slugs(second.items), ["premium-notizbuch", "aufbewahrungskorb"]);
+  assert.equal(first.totalItems, 6);
+  assert.equal(second.totalPages, 3);
+  assert.equal(getProductAvailability(first.items[0]), "low-stock");
+  assert.ok([...first.items, ...second.items].every((product) => getProductAvailability(product) !== "out-of-stock"));
+
+  const gifts = await catalogService.getProductsByCategory("geschenke", { ...query, categorySlugs: ["haushalt-wohnen"] });
+  assert.deepEqual(slugs(gifts.items), ["duftkerze", "keramik-tasse"]);
+  assert.equal(gifts.totalItems, 2);
+  assert.equal((await catalogService.getProductsByCategory("geschenke", { categorySlugs: ["reise-freizeit"] })).totalItems, 0);
+  assert.equal((await catalogService.getProducts({ maxPriceCents: 690, inStockOnly: true })).totalItems, 0);
+  const minimumOnly = await catalogService.getProducts({ minPriceCents: 3490, sort: "price-asc" });
+  assert.deepEqual(slugs(minimumOnly.items), ["city-rucksack", "bluetooth-kopfhoerer"]);
 });
 
 test("all sort orders are deterministic and unavailable prices sort last", async () => {

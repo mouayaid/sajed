@@ -1,6 +1,6 @@
 export type CatalogueSearchParams = Readonly<Record<string, string | string[] | undefined>>;
 
-export function parseCataloguePage(value: CatalogueSearchParams["page"]): number | null {
+export function parseCataloguePage(value: unknown): number | null {
   if (value === undefined) return 1;
   if (typeof value !== "string" || !/^[1-9][0-9]*$/.test(value)) return null;
 

@@ -53,10 +53,12 @@ export default defineConfig({
     },
     {
       name: 'mobile-chrome',
+      grepInvert: /@desktop-filters\b/,
       use: { ...devices['Pixel 5'] },
     },
     {
       name: 'mobile-safari',
+      grepInvert: /@desktop-filters\b/,
       use: { ...devices['iPhone 12'] },
     },
   ],

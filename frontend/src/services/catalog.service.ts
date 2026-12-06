@@ -10,12 +10,16 @@ import type { InventoryAvailability, Product } from "../types/product";
 export type CatalogSort = "name-asc" | "name-desc" | "price-asc" | "price-desc" | "newest";
 
 export interface CatalogQuery {
+  /** Mandatory direct membership, typically set by the category route. */
   readonly categorySlug?: string;
+  /** Additional direct memberships. An item may match any selected visible category. */
+  readonly categorySlugs?: readonly string[];
   readonly search?: string;
   /** Inclusive bounds. One active variant must satisfy both, regardless of its stock. */
   readonly minPriceCents?: number;
   readonly maxPriceCents?: number;
   readonly availability?: InventoryAvailability;
+  readonly inStockOnly?: boolean;
   /** Both price sort directions use the lowest active variant price. Unpriced products sort last. */
   readonly sort?: CatalogSort;
   /** Pages are one-based. Defaults to page 1 with 12 items per page. */
@@ -119,10 +123,12 @@ export function createMockCatalogService(
   function queryProducts(query: CatalogQuery, featuredOnly = false): CatalogPage<Product> {
     const {
       categorySlug,
+      categorySlugs = [],
       search = "",
       minPriceCents,
       maxPriceCents,
       availability,
+      inStockOnly,
       sort = "newest",
       page = 1,
       pageSize = defaultPageSize,
@@ -140,20 +146,27 @@ export function createMockCatalogService(
     }
 
     const category = categorySlug === undefined ? null : findCategory(categorySlug);
+    const selectedIds = new Set(categorySlugs.map((slug) => findCategory(slug)?.id));
     const searchTerms = normalizeSearch(search).trim().split(/\s+/).filter(Boolean);
     const matches = publishedProducts.filter((product) => {
       if (featuredOnly && !product.isFeatured) return false;
       if (categorySlug !== undefined && (!category || !product.categoryIds.includes(category.id))) return false;
-      if (availability !== undefined && getProductAvailability(product) !== availability) return false;
+      if (selectedIds.size && !product.categoryIds.some((id) => selectedIds.has(id))) return false;
       if (searchTerms.length > 0) {
         const searchableText = normalizeSearch(`${product.name} ${product.shortDescription} ${product.description}`);
         if (!searchTerms.every((term) => searchableText.includes(term))) return false;
       }
-      if (minPriceCents === undefined && maxPriceCents === undefined) return true;
-      return getActiveVariants(product).some(({ priceCents }) =>
-        (minPriceCents === undefined || priceCents >= minPriceCents) &&
-        (maxPriceCents === undefined || priceCents <= maxPriceCents)
-      );
+      if ((minPriceCents !== undefined || maxPriceCents !== undefined) &&
+        !getActiveVariants(product).some(({ priceCents }) =>
+          (minPriceCents === undefined || priceCents >= minPriceCents) &&
+          (maxPriceCents === undefined || priceCents <= maxPriceCents)
+        )) return false;
+      if (availability !== undefined || inStockOnly) {
+        const stock = getProductAvailability(product);
+        if (availability !== undefined && stock !== availability) return false;
+        if (inStockOnly && stock !== "in-stock" && stock !== "low-stock") return false;
+      }
+      return true;
     });
 
     const compare = productComparators[sort];

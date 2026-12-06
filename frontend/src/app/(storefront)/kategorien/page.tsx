@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Container } from "@/components/layout/container";
 import { CatalogueBreadcrumbs } from "@/components/storefront/catalogue-breadcrumbs";
-import { CatalogueLoading } from "@/components/storefront/catalogue-listing";
 import { CategoryGrid } from "@/components/storefront/category-grid";
 import { storefrontRoutes } from "@/config/navigation";
 import { catalogService } from "@/services/catalog.service";
@@ -27,7 +26,11 @@ export default function CategoriesPage() {
         <h1 className="text-3xl leading-tight font-semibold tracking-tight text-primary sm:text-4xl lg:text-5xl">{title}</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">{description}</p>
       </div>
-      <Suspense fallback={<CatalogueLoading>Kategorien werden geladen …</CatalogueLoading>}>
+      <Suspense fallback={
+        <div className="mt-5 min-h-svh border-t border-border pt-4 sm:mt-7">
+          <p role="status" className="text-sm text-muted-foreground">Kategorien werden geladen …</p>
+        </div>
+      }>
         <RootCategories />
       </Suspense>
     </Container>

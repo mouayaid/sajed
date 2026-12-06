@@ -1,7 +1,7 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { storefrontText } from './constants/storefront-text';
 
-const { catalogue, header, hero, menu, sections, footer } = storefrontText;
+const { catalogue, filters, header, hero, menu, sections, footer } = storefrontText;
 const viewports = [
   [320, 568], [360, 800], [375, 667], [390, 844], [414, 896],
   [768, 1024], [820, 1180], [1024, 768], [1280, 800], [1440, 900], [1920, 1080],
@@ -12,6 +12,32 @@ async function firstRowColumns(items: Locator) {
     const positions = elements.map((element) => element.getBoundingClientRect().top);
     return positions.filter((top) => Math.abs(top - positions[0]) < 1).length;
   });
+}
+
+async function checkFilterLayout(page: Page, width: number) {
+  const results = page.getByRole('region', { name: filters.results, exact: true });
+  const sidebar = page.getByRole('complementary', { name: filters.filter });
+  const trigger = results.getByRole('button', { name: filters.filter, exact: true });
+  const sort = results.getByRole('combobox', { name: filters.sort });
+  await expect(sort).toBeVisible();
+  expect((await sort.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  if (width >= 1024) {
+    await expect(sidebar).toBeVisible();
+    await expect(trigger).toBeHidden();
+    return;
+  }
+
+  await expect(sidebar).toBeHidden();
+  expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await trigger.click();
+  const drawer = page.getByRole('dialog', { name: filters.filter, exact: true });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole('textbox', { name: filters.min })).toBeVisible();
+  const bounds = (await drawer.boundingBox())!;
+  expect(bounds.width).toBeLessThanOrEqual(width);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
+  await drawer.getByRole('button', { name: filters.close }).click();
+  await expect(drawer).toBeHidden();
 }
 
 test.use({ reducedMotion: 'reduce' });
@@ -152,7 +178,7 @@ for (const [width, height] of viewports.filter(([width]) => width !== 360 && wid
     const desktop = width >= 1024;
     await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(cards).toHaveCount(12);
-    expect(await firstRowColumns(cards)).toBe(desktop ? 4 : width >= 768 ? 3 : width >= 360 ? 2 : 1);
+    expect(await firstRowColumns(cards)).toBe(width >= 1280 ? 4 : width >= 768 ? 3 : width >= 360 ? 2 : 1);
 
     const navigation = page.getByRole('navigation', { name: header.navigation });
     const drawer = page.getByRole('button', { name: menu.open });
@@ -192,6 +218,7 @@ for (const [width, height] of viewports.filter(([width]) => width !== 360 && wid
       const row = layout.cardHeights.filter(({ top }) => Math.abs(top - card.top) < 1);
       expect(Math.max(...row.map(({ bottom }) => bottom)) - Math.min(...row.map(({ bottom }) => bottom))).toBeLessThan(1);
     }
+    await checkFilterLayout(page, width);
   });
 }
 
@@ -210,7 +237,13 @@ test('uses the skip link and reaches pagination in keyboard order with visible f
   await expect(pagination).toBeVisible();
 
   const next = pagination.getByRole('link', { name: catalogue.next });
-  for (const link of [breadcrumb.getByRole('link', { name: header.home }), pagination.getByRole('link', { name: catalogue.secondPage }), next]) {
+  for (const link of [
+    breadcrumb.getByRole('link', { name: header.home }),
+    main.getByRole('button', { name: filters.filter, exact: true }),
+    main.getByRole('combobox', { name: filters.sort }),
+    pagination.getByRole('link', { name: catalogue.secondPage }),
+    next,
+  ]) {
     await page.keyboard.press('Tab');
     await expect(link).toBeFocused();
   }
@@ -227,7 +260,7 @@ for (const [width, height] of viewports.filter(([width]) => width !== 360 && wid
     const category = storefrontText.categoryBrowsing;
     const routes = [
       { path: '/kategorien', count: category.roots.length, columns: width >= 1280 ? 6 : width >= 768 ? 3 : 2 },
-      { path: '/kategorien/haushalt-wohnen', count: category.roots[0].count, columns: width >= 1024 ? 4 : width >= 768 ? 3 : width >= 360 ? 2 : 1 },
+      { path: '/kategorien/haushalt-wohnen', count: category.roots[0].count, columns: width >= 1280 ? 4 : width >= 768 ? 3 : width >= 360 ? 2 : 1 },
     ];
 
     for (const { path, count, columns } of routes) {
@@ -274,6 +307,7 @@ for (const [width, height] of viewports.filter(([width]) => width !== 360 && wid
         expect(Math.max(...row.map(({ bottom }) => bottom)) - Math.min(...row.map(({ bottom }) => bottom))).toBeLessThan(1);
         expect(Math.min(card.width, card.height)).toBeGreaterThanOrEqual(44);
       }
+      if (path !== '/kategorien') await checkFilterLayout(page, width);
     }
   });
 }
@@ -295,4 +329,69 @@ test('reaches a category card from the skip link and opens it with the keyboard'
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/kategorien/haushalt-wohnen');
   await expect(main.getByRole('heading', { level: 1 })).toHaveText(storefrontText.categories[0]);
+});
+
+test('contains filter drawer focus and scroll, restores focus, and closes at the sidebar breakpoint', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 880 });
+  await page.goto('/produkte');
+  const results = page.getByRole('region', { name: filters.results });
+  const trigger = results.getByRole('button', { name: filters.filter, exact: true });
+  const drawer = page.getByRole('dialog', { name: filters.filter, exact: true });
+  const close = drawer.getByRole('button', { name: filters.close });
+  const reset = drawer.getByRole('link', { name: filters.reset });
+  const scrollIsLocked = () => page.evaluate(() => [document.documentElement, document.body].some((element) => {
+    const style = getComputedStyle(element);
+    return ['hidden', 'clip'].includes(style.overflowY) || style.position === 'fixed';
+  }));
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(close).toBeFocused();
+  await expect.poll(scrollIsLocked).toBe(true);
+  await page.keyboard.press('Shift+Tab');
+  await expect(reset).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect.poll(scrollIsLocked).toBe(false);
+
+  await trigger.click();
+  await expect(drawer).toBeVisible();
+  await page.mouse.click(5, 200);
+  await expect(drawer).toBeHidden();
+  await trigger.click();
+  await expect(drawer).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 880 });
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole('complementary', { name: filters.filter })).toBeVisible();
+  await expect.poll(scrollIsLocked).toBe(false);
+  await page.setViewportSize({ width: 820, height: 880 });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+  await trigger.press('Enter');
+  await drawer.getByRole('checkbox', { name: filters.inStock }).press('Space');
+  await drawer.getByRole('button', { name: filters.apply }).press('Enter');
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL('/produkte?inStock=true');
+  await expect(results.getByRole('button', { name: /Filter.*1/ })).toBeFocused();
+});
+
+test('wraps applied filter chips within a narrow product or category listing', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const [path, count] of [
+    ['/produkte?category=haushalt-wohnen&minPrice=0&maxPrice=100&inStock=true', 4],
+    ['/kategorien/geschenke?minPrice=0&maxPrice=100&inStock=true', 3],
+  ] as const) {
+    await page.goto(path);
+    const chips = page.getByRole('list', { name: filters.chips }).getByRole('link');
+    await expect(chips).toHaveCount(count);
+    for (const chip of await chips.all()) {
+      const bounds = (await chip.boundingBox())!;
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
 });
