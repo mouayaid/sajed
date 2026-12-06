@@ -22,6 +22,10 @@ export function categoryHref(slug: string): `/kategorien/${string}` {
   return `${storefrontRoutes.categories.href}/${encodeURIComponent(slug)}`;
 }
 
+export function productHref(slug: string): `/produkte/${string}` {
+  return `${storefrontRoutes.products.href}/${encodeURIComponent(slug)}`;
+}
+
 export function getNavigationCurrent(pathname: string, href: NavigationEntry["href"]): "page" | "location" | undefined {
   if (pathname === href) return "page";
   if (href === storefrontRoutes.categories.href && pathname.startsWith(`${href}/`)) return "location";

@@ -68,7 +68,8 @@ test('browses from the homepage and shows only ordered products assigned to each
   await expect(card.getByText(soldOut.price, { exact: true })).toBeVisible();
   await expect(card.getByText(availability.outOfStock, { exact: true })).toBeVisible();
   await expect(card.getByRole('button', { name: products.actions.unavailable })).toBeDisabled();
-  await expect(card.getByRole('link')).toHaveCount(0);
+  await expect(card.getByRole('link')).toHaveCount(1);
+  await expect(card.getByRole('link', { name: soldOut.name, exact: true })).toHaveAttribute('href', `/produkte/${soldOut.slug}`);
 
   await breadcrumb.getByRole('link', { name: header.home, exact: true }).click();
   await expect(page).toHaveURL('/');

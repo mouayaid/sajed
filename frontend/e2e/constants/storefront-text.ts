@@ -144,10 +144,10 @@ export const storefrontText = {
       unavailable: "Nicht verfügbar",
     },
     newArrivals: [
-      { name: "Schlüsselanhänger", price: "6,90\u00a0€", stock: "outOfStock", action: "unavailable" },
-      { name: "Kaffee-Geschenkset", price: "27,90\u00a0€", stock: "inStock", action: "add" },
-      { name: "Duftkerze", price: "11,90\u00a0€", stock: "lowStock", action: "options" },
-      { name: "Geschenkbox", price: "29,90\u00a0€", stock: "inStock", action: "add" },
+      { name: "Schlüsselanhänger", slug: "schluesselanhaenger", price: "6,90\u00a0€", stock: "outOfStock", action: "unavailable" },
+      { name: "Kaffee-Geschenkset", slug: "kaffee-geschenkset", price: "27,90\u00a0€", stock: "inStock", action: "add" },
+      { name: "Duftkerze", slug: "duftkerze", price: "11,90\u00a0€", stock: "lowStock", action: "options" },
+      { name: "Geschenkbox", slug: "geschenkbox", price: "29,90\u00a0€", stock: "inStock", action: "add" },
     ],
     featured: [
       { name: "Premium-Notizbuch", price: "12,90\u00a0€", stock: "inStock", action: "options" },

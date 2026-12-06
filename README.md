@@ -11,6 +11,7 @@ SAJED is an e-commerce platform under active development for the German market. 
 - Server-rendered product listing at `/produkte`, with URL-based pagination and catalogue links in the desktop navigation, mobile drawer, and footer.
 - Category browsing at `/kategorien` and `/kategorien/[slug]`, with product counts, breadcrumbs, and links from the homepage and global navigation.
 - Shareable product filters and sorting on `/produkte` and category detail pages, with removable filters, a mobile filter drawer, and native controls when JavaScript is disabled.
+- Product detail pages at `/produkte/[slug]`, linked from product cards, with specifications, German pricing and availability, and a keyboard-accessible image gallery.
 - Reusable product and category cards, grids, and supporting price and availability components.
 - Accessibility features including semantic landmarks, a keyboard skip link, labelled controls, and an accessible modal drawer.
 - Automated catalogue and browser regression tests, including responsive layout and keyboard interaction coverage.
@@ -26,7 +27,9 @@ Search submission, shopping actions, and several planned navigation destinations
 
 ## Architecture
 
-The App Router storefront layout supplies the header, main landmark, and footer. The home page, product listing, and category pages use Server Components and read typed fixtures through the server-only catalogue service. Client components handle interactive controls such as the mobile drawer.
+The App Router storefront layout supplies the header, main landmark, and footer. The home page, product listing, product detail, and category pages use Server Components and read typed fixtures through the server-only catalogue service. Client components handle interactive controls such as the mobile drawer.
+
+Set `SAJED_SITE_URL` to the deployed storefront’s HTTP(S) origin at build time and when running `next start` to emit absolute product canonicals. Leaving it unset or empty in local development produces root-relative product canonicals. Invalid values fail configuration loading. See the [deployment origin rules](docs/frontend-testing-guide.md#canonical-deployment-origin).
 
 ```mermaid
 flowchart LR
@@ -97,7 +100,7 @@ Task 10 recorded passing lint, type checking, and a production build, as well as
 ## Development roadmap
 
 1. Define the catalogue and inventory API contracts, then establish the ASP.NET Core and PostgreSQL foundation.
-2. Connect the storefront to the API and extend product discovery with search and product detail pages.
+2. Connect the storefront to the API and extend product discovery with search.
 3. Build account, basket, checkout, payment, and order flows.
 4. Add Docker-based development infrastructure and GitHub Actions validation, then prepare deployment and operational checks.
 

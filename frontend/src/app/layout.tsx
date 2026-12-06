@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { parseSiteOrigin } from "@/config/site-origin";
 import { storeConfig } from "@/config/store";
 import "./globals.css";
 
@@ -14,6 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: parseSiteOrigin(process.env.SAJED_SITE_URL),
   title: {
     default: `${storeConfig.name} | Dein Online-Shop`,
     template: `%s | ${storeConfig.name}`,

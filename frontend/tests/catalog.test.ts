@@ -32,7 +32,7 @@ function fixture(slug: string): Product {
   return product;
 }
 
-function assertUnique(values: readonly string[]) {
+function assertUnique<T>(values: readonly T[]) {
   assert.equal(new Set(values).size, values.length);
 }
 
@@ -241,7 +241,16 @@ test("fixture variants have valid inventory, identities, selections, images, and
     assert.match(product.updatedAt, timestamp);
     assert.ok(Number.isFinite(Date.parse(product.createdAt)));
     assert.ok(Date.parse(product.updatedAt) >= Date.parse(product.createdAt));
-    assert.deepEqual(product.images, []);
+    const exampleImages: Record<string, number> = { "bambus-organizer": 1, aufbewahrungskorb: 2 };
+    assert.equal(product.images.length, exampleImages[product.slug] ?? 0);
+    assertUnique(product.images.map(({ id }) => id));
+    assertUnique(product.images.map(({ displayOrder }) => displayOrder));
+    assert.equal(product.images.filter(({ isPrimary }) => isPrimary).length, Number(product.images.length > 0));
+    for (const { src, alt, displayOrder } of product.images) {
+      assert.match(src, /^\/images\/products\/[a-z-]+\.webp$/);
+      assert.ok(alt.trim());
+      assert.ok(Number.isSafeInteger(displayOrder) && displayOrder > 0);
+    }
     assertUnique(product.options.map((option) => option.id));
     assert.equal(product.variants.filter((variant) => variant.isDefault && variant.isActive).length, 1);
     if (product.options.length === 0) assert.equal(product.variants.length, 1);

@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { productHref } from "@/config/navigation";
 import { getProductAvailability, hasSelectableOptions } from "@/lib/product-utils";
 import { cn } from "@/lib/utils";
 import type { Category } from "@/types/category";
@@ -39,7 +41,10 @@ export function ProductCard({
             </p>
           )}
           <Heading className="text-base leading-snug font-semibold wrap-anywhere hyphens-auto text-primary">
-            {product.name}
+            <Link href={productHref(product.slug)} prefetch={false}
+              className="flex min-h-11 w-fit max-w-full items-center rounded-sm underline decoration-primary/45 underline-offset-4 hover:decoration-primary focus-visible:outline-ring">
+              {product.name}
+            </Link>
           </Heading>
           {product.shortDescription && (
             <p className="mt-2 text-sm leading-snug wrap-anywhere hyphens-auto text-muted-foreground">
