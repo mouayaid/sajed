@@ -123,7 +123,7 @@ export const storefrontText = {
     marketLabel: "Shopregion, Sprache und Währung",
     market: ["Deutschland", "Deutsch", "EUR"],
     plannedDiscover: ["Bestseller", "Angebote"],
-    plannedService: ["Kontakt", "Mein Konto", "Warenkorb", "Versand & Zahlung"],
+    plannedService: ["Kontakt", "Mein Konto", "Versand & Zahlung"],
     plannedLegal: ["Impressum", "Datenschutz", "AGB", "Widerrufsrecht"],
   },
 

@@ -50,7 +50,7 @@ function FooterDestination({ entry }: { entry: FooterEntry }) {
     return (
       <CurrentPageLink
         href={entry.href}
-        prefetch={entry.href === storefrontRoutes.products.href ? false : undefined}
+        prefetch={entry.href === storefrontRoutes.products.href || entry.href === storefrontRoutes.cart.href ? false : undefined}
         className={linkClassName}
       >
         {entry.label}

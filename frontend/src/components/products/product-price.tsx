@@ -1,10 +1,10 @@
 import { formatCurrency } from "@/lib/format";
 import { getProductPriceRange } from "@/lib/product-utils";
 import { cn } from "@/lib/utils";
-import type { Product } from "@/types/product";
+import type { Product, ProductVariant } from "@/types/product";
 
-export function ProductPrice({ product, className }: { product: Product; className?: string }) {
-  const range = getProductPriceRange(product);
+export function ProductPrice({ product, variant, className }: { product: Product; variant?: ProductVariant | null; className?: string }) {
+  const range = variant ? { minCents: variant.priceCents, maxCents: variant.priceCents } : getProductPriceRange(product);
 
   if (!range) {
     return <p className={cn("text-sm text-muted-foreground", className)}>Preis nicht verfügbar</p>;

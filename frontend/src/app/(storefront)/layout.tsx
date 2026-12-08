@@ -1,9 +1,10 @@
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
+import { CartProvider } from "@/components/cart/cart-provider";
 
 export default function StorefrontLayout({ children }: LayoutProps<"/">) {
   return (
-    <>
+    <CartProvider>
       <a
         href="#main-content"
         className="sr-only z-50 rounded-sm bg-card px-4 py-3 font-semibold text-primary focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
@@ -15,6 +16,6 @@ export default function StorefrontLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <Footer />
-    </>
+    </CartProvider>
   );
 }

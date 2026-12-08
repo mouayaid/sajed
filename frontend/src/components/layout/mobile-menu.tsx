@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useCart } from "@/components/cart/cart-provider";
 import {
   House, LayoutGrid, Mail, Menu, Package, ShoppingBag, Sparkles, Tag,
   TrendingUp, UserRound, X, type LucideIcon,
@@ -65,6 +66,7 @@ function MenuLinks({ items, pathname, cartCount, onNavigate }: {
             {route.status === "available" ? (
               <Link
                 href={route.href}
+                prefetch={route.href === storefrontRoutes.cart.href ? false : undefined}
                 aria-current={current}
                 className={cn(
                   buttonVariants({ variant: "ghost" }),
@@ -88,7 +90,8 @@ function MenuLinks({ items, pathname, cartCount, onNavigate }: {
   );
 }
 
-export function MobileMenu({ wordmark, cartCount }: { wordmark: ReactNode; cartCount: number }) {
+export function MobileMenu({ wordmark }: { wordmark: ReactNode }) {
+  const { quantity } = useCart();
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
@@ -142,7 +145,7 @@ export function MobileMenu({ wordmark, cartCount }: { wordmark: ReactNode; cartC
           <MenuLinks items={primaryItems} pathname={pathname} onNavigate={closeMenu} />
           <div className="mt-4 border-t border-border pt-4">
             <h3 className="mb-2 px-3 text-sm font-semibold text-primary">Mein Bereich</h3>
-            <MenuLinks items={customerItems} pathname={pathname} cartCount={formatNumber(cartCount)} onNavigate={closeMenu} />
+            <MenuLinks items={customerItems} pathname={pathname} cartCount={formatNumber(quantity)} onNavigate={closeMenu} />
           </div>
         </nav>
       </SheetContent>
