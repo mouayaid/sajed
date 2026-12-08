@@ -13,11 +13,12 @@ SAJED is an e-commerce platform under active development for the German market. 
 - Shareable product filters and sorting on `/produkte` and category detail pages, with removable filters, a mobile filter drawer, and native controls when JavaScript is disabled.
 - Product detail pages at `/produkte/[slug]`, linked from product cards, with specifications, German pricing and availability, and a keyboard-accessible image gallery.
 - Variant selection and stock-limited purchasing controls on product detail pages, with a guest cart at `/warenkorb` and a live header counter.
+- Server-side product search at `/produkte?q=...`, including German spelling normalization, metadata and active-SKU matching, URL-persistent filters, sorting, pagination, and responsive header/mobile search controls.
 - Reusable product and category cards, grids, and supporting price and availability components.
 - Accessibility features including semantic landmarks, a keyboard skip link, labelled controls, and an accessible modal drawer.
 - Automated catalogue and browser regression tests, including responsive layout and keyboard interaction coverage.
 
-Search submission, checkout, and several planned navigation destinations are currently unavailable in the storefront.
+Checkout and several planned navigation destinations are currently unavailable in the storefront.
 
 ## Technology stack
 
@@ -85,6 +86,7 @@ From `frontend/`, run `npx playwright install` to install the supported browsers
 | --- | --- |
 | `npm run test:catalogue` | Test mock catalogue data and service behavior, including inventory, pricing, queries, and pagination |
 | `npm run test:shopping` | Test variant selection, cart quantities, persistence validation, and cent-based totals |
+| `npm run test:e2e -- e2e/search.spec.ts` | Test desktop/mobile search, German matching, URL state, filters, sorting, and empty results |
 | `npm run test:e2e` | Run the full Playwright browser suite |
 | `npm run test:e2e:chromium` | Run desktop Chromium, including the responsive spec |
 | `npm run test:e2e:ui` | Run and debug individual tests in Playwright UI Mode |

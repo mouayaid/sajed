@@ -425,15 +425,31 @@ test("category counts and pagination agree on direct, published memberships", as
   assert.equal(cataloguePageHref(pathname, query, first.page), pathname + "?tag=a&tag=b");
 });
 
-test("search handles German spelling, case, descriptions, and filters before pagination", async () => {
+test("search handles German spelling, metadata, active SKUs, and filters before pagination", async () => {
   for (const term of ["KOPFHÖRER", "kopfhörer", "Kopfhoerer", "kopfhörer"]) {
     assert.deepEqual(slugs((await catalogService.searchProducts(term)).items), ["bluetooth-kopfhoerer"]);
   }
   assert.deepEqual(slugs((await catalogService.searchProducts("  GÜRTEL   Metallschliesse ")).items), [belt.slug]);
   assert.deepEqual(slugs((await catalogService.searchProducts("schwarzer tinte")).items), ["kugelschreiber-set"]);
+  assert.deepEqual(slugs((await catalogService.searchProducts("SAJ-0101")).items), ["keramik-tasse"]);
+  assert.equal((await catalogService.searchProducts("SAJ-0104")).totalItems, 0);
+  assert.ok((await catalogService.searchProducts("Geschenke")).totalItems > 0);
   assert.equal((await catalogService.searchProducts("   ")).totalItems, 24);
   assert.equal((await catalogService.searchProducts("Stadt", { categorySlug: "reise-freizeit", pageSize: 1 })).totalItems, 1);
   assert.equal((await catalogService.searchProducts("Stadt", { categorySlug: "buero-schreibwaren" })).totalItems, 0);
+});
+
+test("normalizes bounded URL search queries", () => {
+  const state = normalizeCatalogueQuery({ q: "  Gürtel   ", tag: "campaign" }, []);
+  assert.equal(state.canonical.q, "Gürtel");
+  assert.equal(state.needsRedirect, true);
+  assert.equal(normalizeCatalogueQuery(state.canonical, []).needsRedirect, false);
+  const repeated = normalizeCatalogueQuery({ q: ["one", "two"] }, []);
+  assert.equal(repeated.canonical.q, undefined);
+  assert.equal(repeated.needsRedirect, true);
+  const long = normalizeCatalogueQuery({ q: "x".repeat(200) }, []);
+  assert.equal(long.canonical.q, "x".repeat(128));
+  assert.equal(long.needsRedirect, true);
 });
 
 test("price filters require one active variant inside both inclusive bounds", async () => {

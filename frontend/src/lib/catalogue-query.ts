@@ -1,4 +1,5 @@
 import type { CatalogQuery, CatalogSort } from "../services/catalog.service";
+import { maxSearchLength, normalizeSearchInput } from "./search";
 import { parseCataloguePage, type CatalogueSearchParams } from "./catalogue-pagination";
 
 export const catalogueSortLabels: Readonly<Record<CatalogSort, string>> = {
@@ -10,7 +11,7 @@ export const catalogueSortLabels: Readonly<Record<CatalogSort, string>> = {
 };
 
 const filterKeys = ["category", "minPrice", "maxPrice", "inStock"] as const;
-const knownKeys = [...filterKeys, "sort"];
+const knownKeys = [...filterKeys, "sort", "q"];
 const catalogueKeys = new Set([...knownKeys, "page"]);
 const reservedQueryKeys = new Set([...Object.getOwnPropertyNames(Object.prototype), "prototype"]);
 
@@ -125,6 +126,9 @@ export function normalizeCatalogueQuery(input: unknown, availableSlugs: readonly
   const minPriceCents = reversed ? undefined : min ?? undefined;
   const maxPriceCents = reversed ? undefined : max ?? undefined;
   const inStockOnly = query.inStock === "true";
+  const rawSearch = asValues(query.q);
+  const search = rawSearch.length === 1 ? normalizeSearchInput(rawSearch[0]) : "";
+  const searchInvalid = rawSearch.length > 1 || (rawSearch.length === 1 && rawSearch[0].length > maxSearchLength);
   const sort = typeof query.sort === "string" && Object.hasOwn(catalogueSortLabels, query.sort)
     ? query.sort as CatalogSort
     : "newest";
@@ -137,9 +141,10 @@ export function normalizeCatalogueQuery(input: unknown, availableSlugs: readonly
     minPrice: minPriceCents === undefined ? undefined : formatPriceParam(minPriceCents),
     maxPrice: maxPriceCents === undefined ? undefined : formatPriceParam(maxPriceCents),
     inStock: inStockOnly ? "true" : undefined,
+    q: search || undefined,
     sort: sort === "newest" ? undefined : sort,
   };
-  const needsRedirect = rejected || discarded || knownKeys.some((key) => {
+  const needsRedirect = rejected || discarded || searchInvalid || knownKeys.some((key) => {
     const input = asValues(query[key]);
     const output = asValues(canonical[key]);
     return input.length !== output.length || input.some((value, index) => value !== output[index]);
@@ -161,8 +166,9 @@ export function prepareCatalogueListingQuery(input: unknown, availableSlugs: rea
   const normalized = normalizeCatalogueQuery(input, availableSlugs);
   const requestedPage = parseCataloguePage(normalized.canonical.page);
   const { categorySlugs, minPriceCents, maxPriceCents, inStockOnly, sort } = normalized;
+  const search = typeof normalized.canonical.q === "string" ? normalized.canonical.q : undefined;
   const productQuery = {
-    categorySlug, categorySlugs, minPriceCents, maxPriceCents, inStockOnly, sort, page: requestedPage ?? 1,
+    categorySlug, categorySlugs, minPriceCents, maxPriceCents, inStockOnly, sort, search, page: requestedPage ?? 1,
   } satisfies CatalogQuery;
   return {
     ...normalized,

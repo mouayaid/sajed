@@ -31,6 +31,7 @@ Run the following commands from `frontend/`.
 | `npm run test:e2e -- e2e/catalogue-no-script.spec.ts` | Server-rendered results and native GET controls with JavaScript disabled in all five projects |
 | `npm run test:e2e -- e2e/product-detail.spec.ts` | Product navigation, metadata, 404s, image gallery, responsive layout, and JavaScript-disabled product content |
 | `npm run test:e2e -- e2e/shopping.spec.ts` | Variant selection, product-to-cart flow, persistence, stock limits, updates, and responsive cart controls |
+| `npm run test:e2e -- e2e/search.spec.ts` | Desktop/mobile search, German matching, URL state, filters, sorting, bounds, and empty results |
 | `npm run test:e2e -- e2e/categories.spec.ts` | Category cards, detail routes, navigation, query handling, and localized not-found coverage |
 | `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium -g "category"` | Category overview and detail at nine widths, plus category-card keyboard traversal |
 | `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium -g "forced colors"` | Native gallery selection and its persistent visual indicator after keyboard focus leaves |
@@ -123,6 +124,14 @@ Run `npm run test:site-origin` for the format checks. For the lifecycle checks, 
 In the Task 14 production build, sample detail pages declared 225,541 gzip bytes of JavaScript in their HTML, including shared storefront scripts and the legacy polyfill. The homepage, category overview, product listing, and household category listing each declared 195 fewer gzip bytes than the Task 13 baseline. These figures sum each HTML-listed script once at gzip level 9 and exclude prefetch, images, and styles. The gallery has no client module, the detail pages omit the listing filter controls chunk, and the direct 404 document uses no JavaScript.
 
 The Task 14.1 build declared 225,511 gzip bytes for the sample detail page. The shared stylesheet grew by 55 gzip bytes with the forced-colors rule. The gallery still has no client module.
+
+## Product search
+
+The desktop header and mobile navigation submit a native GET search form to `/produkte?q=...`. Search input is trimmed, whitespace-normalized, and bounded to 128 characters before canonical URL normalization. Matching stays in the server-only catalogue service and covers published product names, descriptions, visible category names, attributes, option labels, and active variant SKUs. German umlaut spellings are normalized (`ä`/`ae`, `ö`/`oe`, `ü`/`ue`, `ß`/`ss`).
+
+Search state remains in the URL and composes with category, price, stock, sorting, pagination, and browser history. Empty results identify the search term and provide a link that removes only `q`. Search does not serialize the complete catalogue into shared client components.
+
+Run `npm run test:e2e -- e2e/search.spec.ts` for desktop/mobile search, URL navigation, metadata and SKU matching, filter/sort composition, bounded input, and the German empty state.
 
 ## Variant selection and guest cart
 

@@ -1,4 +1,5 @@
 import { AnnouncementBar } from "@/components/layout/announcement-bar";
+import { Suspense } from "react";
 import { Container } from "@/components/layout/container";
 import { HeaderActions } from "@/components/layout/header-actions";
 import { HeaderSearch } from "@/components/layout/header-search";
@@ -14,7 +15,7 @@ export function Header() {
         <MobileMenu wordmark={<StoreLogo linked={false} />} />
         <StoreLogo />
         <div className="col-span-full row-start-2 min-w-0 lg:col-span-1 lg:row-auto">
-          <HeaderSearch />
+          <Suspense fallback={<div className="h-11" aria-hidden="true" />}><HeaderSearch /></Suspense>
         </div>
         <div className="col-start-3 row-start-1 justify-self-end">
           <HeaderActions />

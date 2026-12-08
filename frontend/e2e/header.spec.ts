@@ -34,19 +34,14 @@ test.describe('SAJED header', () => {
     );
   });
 
-  test('should preserve the search query after pressing Enter', async ({ page }) => {
+  test('should submit the search query to the catalogue', async ({ page }) => {
     const searchInput = page.getByRole('searchbox', searchName);
-
-    const initialUrl = page.url();
 
     await searchInput.fill(storefrontText.testData.searchQuery);
     await searchInput.press('Enter');
 
-    await expect(searchInput).toHaveValue(
-      storefrontText.testData.searchQuery
-    );
-
-    await expect(page).toHaveURL(initialUrl);
+    await expect(page).toHaveURL(`/produkte?q=${encodeURIComponent(storefrontText.testData.searchQuery)}`);
+    await expect(searchInput).toHaveValue(storefrontText.testData.searchQuery);
   });
 
   test('should allow the search query to be cleared', async ({ page }) => {
@@ -59,18 +54,18 @@ test.describe('SAJED header', () => {
     await expect(searchInput).toHaveValue('');
   });
 
-  test('should communicate that search is unavailable', async ({ page }) => {
+  test('should expose an accessible search description and submit control', async ({ page }) => {
     const search = page.getByRole('search');
     await expect(search.getByRole('searchbox', searchName)).toHaveAccessibleDescription(
-      storefrontText.search.unavailableMessage
+      storefrontText.search.helpMessage
     );
     await expect(
       search.getByText(
-        storefrontText.search.unavailableMessage,
+        storefrontText.search.helpMessage,
         { exact: true }
       )
     ).toBeVisible();
-    await expect(search.getByRole('button', { name: storefrontText.search.submit })).toBeDisabled();
+    await expect(search.getByRole('button', { name: storefrontText.search.submit })).toBeEnabled();
   });
 
   test('keeps the account disabled and links to the empty cart', async ({ page }) => {

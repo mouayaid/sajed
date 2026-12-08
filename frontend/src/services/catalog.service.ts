@@ -1,6 +1,7 @@
 import "server-only";
 
 import { storeConfig } from "../config/store";
+import { normalizeSearch, normalizeSearchInput } from "../lib/search";
 import { mockCategories } from "../data/mock-categories";
 import { mockProducts } from "../data/mock-products";
 import { getActiveVariants, getMinimumVariantPrice, getProductAvailability } from "../lib/product-utils";
@@ -49,14 +50,6 @@ export interface CatalogService {
 
 const nameCollator = new Intl.Collator(storeConfig.locale, { sensitivity: "base" });
 const defaultPageSize = 12;
-
-function normalizeSearch(value: string): string {
-  return value.normalize("NFC").toLocaleLowerCase(storeConfig.locale)
-    .replaceAll("ä", "ae")
-    .replaceAll("ö", "oe")
-    .replaceAll("ü", "ue")
-    .replaceAll("ß", "ss");
-}
 
 function compareSlugs(a: { slug: string }, b: { slug: string }): number {
   if (a.slug === b.slug) return 0;
@@ -114,6 +107,7 @@ export function createMockCatalogService(
     .sort((a, b) => a.displayOrder - b.displayOrder || compareSlugs(a, b));
   const visibleBySlug = new Map(activeCategories.map((category) => [category.slug, category]));
   const visibleIds = new Set(activeCategories.map(({ id }) => id));
+  const categoryNamesById = new Map(activeCategories.map(({ id, name }) => [id, name]));
   const publishedProducts = products.filter((product) => product.status === "published");
 
   function findCategory(slug: string): Category | null {
@@ -147,13 +141,33 @@ export function createMockCatalogService(
 
     const category = categorySlug === undefined ? null : findCategory(categorySlug);
     const selectedIds = new Set(categorySlugs.map((slug) => findCategory(slug)?.id));
-    const searchTerms = normalizeSearch(search).trim().split(/\s+/).filter(Boolean);
+    const searchTerms = normalizeSearch(normalizeSearchInput(search)).split(" ").filter(Boolean);
+    function searchScore(product: Product): number {
+      if (!searchTerms.length) return 0;
+      const fields = [
+        [product.name, 100],
+        [product.shortDescription, 30],
+        [product.description, 10],
+        [product.categoryIds.map((id) => categoryNamesById.get(id) ?? "").join(" "), 60],
+        [product.attributes.flatMap(({ name, value }) => [name, value]).join(" "), 50],
+        [getActiveVariants(product).flatMap((variant) => [variant.sku, ...Object.values(variant.selectedOptions)]).join(" "), 80],
+        [product.options.flatMap(({ name, values }) => [name, ...values.map(({ label }) => label)]).join(" "), 40],
+      ] as const;
+      return searchTerms.reduce((score, term) => score + fields.reduce((total, [field, weight]) =>
+        normalizeSearch(field).includes(term) ? total + weight : total, 0), 0);
+    }
     const matches = publishedProducts.filter((product) => {
       if (featuredOnly && !product.isFeatured) return false;
       if (categorySlug !== undefined && (!category || !product.categoryIds.includes(category.id))) return false;
       if (selectedIds.size && !product.categoryIds.some((id) => selectedIds.has(id))) return false;
       if (searchTerms.length > 0) {
-        const searchableText = normalizeSearch(`${product.name} ${product.shortDescription} ${product.description}`);
+        const searchableText = normalizeSearch([
+          product.name, product.shortDescription, product.description,
+          product.categoryIds.map((id) => categoryNamesById.get(id) ?? "").join(" "),
+          product.attributes.flatMap(({ name, value }) => [name, value]).join(" "),
+          getActiveVariants(product).flatMap((variant) => [variant.sku, ...Object.values(variant.selectedOptions)]).join(" "),
+          product.options.flatMap(({ name, values }) => [name, ...values.map(({ label }) => label)]).join(" "),
+        ].join(" "));
         if (!searchTerms.every((term) => searchableText.includes(term))) return false;
       }
       if ((minPriceCents !== undefined || maxPriceCents !== undefined) &&
@@ -170,7 +184,7 @@ export function createMockCatalogService(
     });
 
     const compare = productComparators[sort];
-    matches.sort((a, b) => compare(a, b) || compareSlugs(a, b));
+    matches.sort((a, b) => searchScore(b) - searchScore(a) || compare(a, b) || compareSlugs(a, b));
     const totalItems = matches.length;
     const totalPages = Math.ceil(totalItems / pageSize);
     const start = (page - 1) * pageSize;
