@@ -15,6 +15,7 @@ test('shows footer branding, navigation groups, and German market information', 
   for (const name of [text.discover, text.service, text.legal]) {
     await expect(footer.getByRole('navigation', { name, exact: true })).toBeVisible();
   }
+  await expect(footer.getByRole('navigation', { name: text.service }).getByRole('link', { name: 'Warenkorb' })).toHaveAttribute('href', '/warenkorb');
   await expect(footer.getByRole('list', { name: text.marketLabel }).getByRole('listitem')).toHaveText(text.market);
 });
 

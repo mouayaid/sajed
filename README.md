@@ -12,11 +12,12 @@ SAJED is an e-commerce platform under active development for the German market. 
 - Category browsing at `/kategorien` and `/kategorien/[slug]`, with product counts, breadcrumbs, and links from the homepage and global navigation.
 - Shareable product filters and sorting on `/produkte` and category detail pages, with removable filters, a mobile filter drawer, and native controls when JavaScript is disabled.
 - Product detail pages at `/produkte/[slug]`, linked from product cards, with specifications, German pricing and availability, and a keyboard-accessible image gallery.
+- Variant selection and stock-limited purchasing controls on product detail pages, with a guest cart at `/warenkorb` and a live header counter.
 - Reusable product and category cards, grids, and supporting price and availability components.
 - Accessibility features including semantic landmarks, a keyboard skip link, labelled controls, and an accessible modal drawer.
 - Automated catalogue and browser regression tests, including responsive layout and keyboard interaction coverage.
 
-Search submission, shopping actions, and several planned navigation destinations are currently unavailable in the storefront.
+Search submission, checkout, and several planned navigation destinations are currently unavailable in the storefront.
 
 ## Technology stack
 
@@ -28,6 +29,8 @@ Search submission, shopping actions, and several planned navigation destinations
 ## Architecture
 
 The App Router storefront layout supplies the header, main landmark, and footer. The home page, product listing, product detail, and category pages use Server Components and read typed fixtures through the server-only catalogue service. Client components handle interactive controls such as the mobile drawer.
+
+The shared cart provider stores only variant identities and quantities. Product detail pages register their own purchasable merchandise, while the cart route resolves the published merchandise projection in its server boundary. Cart prices and stock always come from that authoritative catalogue. Checkout will require authoritative server validation.
 
 Set `SAJED_SITE_URL` to the deployed storefront’s HTTP(S) origin at build time and when running `next start` to emit absolute product canonicals. Leaving it unset or empty in local development produces root-relative product canonicals. Invalid values fail configuration loading. See the [deployment origin rules](docs/frontend-testing-guide.md#canonical-deployment-origin).
 
@@ -81,6 +84,7 @@ From `frontend/`, run `npx playwright install` to install the supported browsers
 | Command | Purpose |
 | --- | --- |
 | `npm run test:catalogue` | Test mock catalogue data and service behavior, including inventory, pricing, queries, and pagination |
+| `npm run test:shopping` | Test variant selection, cart quantities, persistence validation, and cent-based totals |
 | `npm run test:e2e` | Run the full Playwright browser suite |
 | `npm run test:e2e:chromium` | Run desktop Chromium, including the responsive spec |
 | `npm run test:e2e:ui` | Run and debug individual tests in Playwright UI Mode |
@@ -101,7 +105,7 @@ Task 10 recorded passing lint, type checking, and a production build, as well as
 
 1. Define the catalogue and inventory API contracts, then establish the ASP.NET Core and PostgreSQL foundation.
 2. Connect the storefront to the API and extend product discovery with search.
-3. Build account, basket, checkout, payment, and order flows.
+3. Build account, server-backed cart, checkout, payment, and order flows.
 4. Add Docker-based development infrastructure and GitHub Actions validation, then prepare deployment and operational checks.
 
 ## Security

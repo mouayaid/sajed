@@ -73,14 +73,18 @@ test.describe('SAJED header', () => {
     await expect(search.getByRole('button', { name: storefrontText.search.submit })).toBeDisabled();
   });
 
-  test('keeps account and cart disabled', async ({ page }) => {
+  test('keeps the account disabled and links to the empty cart', async ({ page }) => {
     const header = page.getByRole('banner');
 
-    for (const name of [storefrontText.header.account, storefrontText.header.cart]) {
-      const action = header.getByRole('button', { name, exact: true });
-      await expect(action).toBeVisible();
-      await expect(action).toBeDisabled();
-    }
+    const account = header.getByRole('button', { name: storefrontText.header.account, exact: true });
+    await expect(account).toBeVisible();
+    await expect(account).toBeDisabled();
+    const cart = header.getByRole('link', { name: storefrontText.header.cart, exact: true });
+    await expect(cart).toBeVisible();
+    await expect(cart).toHaveAttribute('href', '/warenkorb');
+    await cart.click();
+    await expect(page).toHaveURL('/warenkorb');
+    await expect(page.getByRole('heading', { name: 'Ihr Warenkorb ist leer' })).toBeVisible();
   });
 
   test('shows desktop navigation at desktop viewport widths', async ({ page }) => {

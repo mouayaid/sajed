@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test:catalogue": "node --import ./tests/register-catalogue.mjs --test tests/catalog.test.ts",
+    "test:shopping": "node --import ./tests/register-catalogue.mjs --test tests/shopping.test.ts",
     "test:site-origin": "node --import ./tests/register-catalogue.mjs --test tests/site-origin.test.ts",
     "test:site-origin:production": "node --test tests/site-origin-production.test.mjs",
     "test:e2e": "playwright test",

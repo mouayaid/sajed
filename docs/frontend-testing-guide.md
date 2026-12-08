@@ -19,6 +19,7 @@ Run the following commands from `frontend/`.
 | Command | What it runs |
 | --- | --- |
 | `npm run test:catalogue` | Node test suite for mock catalogue data, inventory, pricing, queries, pagination, and page URL normalization |
+| `npm run test:shopping` | Variant resolution, stock limits, persisted cart validation, and cent-based totals |
 | `npm run test:site-origin` | Accepted and rejected `SAJED_SITE_URL` values |
 | `npm run test:site-origin:production` | Build and startup configuration rejection and production metadata checks after a successful `npm run build` |
 | `npm run test:e2e` | Full browser regression suite |
@@ -29,6 +30,7 @@ Run the following commands from `frontend/`.
 | `npm run test:e2e -- e2e/catalogue-filters.spec.ts` | Filter forms, URL state and history, sorting, pagination, route scoping, empty results, and mobile drawer actions |
 | `npm run test:e2e -- e2e/catalogue-no-script.spec.ts` | Server-rendered results and native GET controls with JavaScript disabled in all five projects |
 | `npm run test:e2e -- e2e/product-detail.spec.ts` | Product navigation, metadata, 404s, image gallery, responsive layout, and JavaScript-disabled product content |
+| `npm run test:e2e -- e2e/shopping.spec.ts` | Variant selection, product-to-cart flow, persistence, stock limits, updates, and responsive cart controls |
 | `npm run test:e2e -- e2e/categories.spec.ts` | Category cards, detail routes, navigation, query handling, and localized not-found coverage |
 | `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium -g "category"` | Category overview and detail at nine widths, plus category-card keyboard traversal |
 | `npm run test:e2e -- e2e/responsive.spec.ts --project=chromium -g "forced colors"` | Native gallery selection and its persistent visual indicator after keyboard focus leaves |
@@ -102,7 +104,7 @@ The largest category in the current fixtures has eight products. Each category u
 
 Product names link from homepage, catalogue, and category cards. The breadcrumb links to Startseite, Produkte, and the first visible category assigned to the product, when one exists. Metadata uses the product name and available description. Canonical paths omit tracking parameters.
 
-The page uses the catalogue’s German price and stock labels. Where supplied, it shows the product description and attributes. It shows a SKU when the product has a single active variant. It has no variant selection or cart actions. The gallery stacks above the product information below 1024 px and appears beside it at wider widths. It uses the shared light and dark theme tokens and reserves a square image area for every gallery state.
+The page uses the catalogue’s German price and stock labels. Where supplied, it shows the product description and attributes. Before a variant is selected, it shows product-level availability and the existing starting price. A resolved variant supplies its exact price, stock status, and SKU. The gallery stacks above the product information below 1024 px and appears beside it at wider widths. It uses the shared light and dark theme tokens and reserves a square image area for every gallery state.
 
 The mock photos illustrate two fixture products. `aufbewahrungskorb` has two images, `bambus-organizer` has one, and the remaining fixtures use the shared image placeholder. The gallery uses native radio controls for multiple images. A double border marks the chosen thumbnail in forced colors and remains visible after focus moves away. Browser coverage includes keyboard selection and focus, touch target dimensions, a 320–1440 px viewport range, and gallery and breadcrumb use with JavaScript disabled.
 
@@ -121,6 +123,23 @@ Run `npm run test:site-origin` for the format checks. For the lifecycle checks, 
 In the Task 14 production build, sample detail pages declared 225,541 gzip bytes of JavaScript in their HTML, including shared storefront scripts and the legacy polyfill. The homepage, category overview, product listing, and household category listing each declared 195 fewer gzip bytes than the Task 13 baseline. These figures sum each HTML-listed script once at gzip level 9 and exclude prefetch, images, and styles. The gallery has no client module, the detail pages omit the listing filter controls chunk, and the direct 404 document uses no JavaScript.
 
 The Task 14.1 build declared 225,511 gzip bytes for the sample detail page. The shared stylesheet grew by 55 gzip bytes with the forced-colors rule. The gallery still has no client module.
+
+## Variant selection and guest cart
+
+Product detail pages select the variant automatically when there is exactly one active variant. Shoppers explicitly choose options for products with multiple active variants. Changing an option clears incompatible later selections. Unavailable combinations and inactive variants cannot be selected. A sold-out active variant can be inspected, with its add action unavailable. If the catalogue supplies a variant image, selecting that variant shows the corresponding image in the gallery.
+
+`/warenkorb` shows variant attributes, unit prices, quantity controls, line subtotals, and the overall subtotal. The header, mobile drawer, and footer link to it. The header and drawer show the current quantity. Repeated additions combine by variant ID, different variants keep separate lines, and quantity changes respect current stock. Checkout is disabled. Totals use integer cents and the existing German EUR formatter.
+
+The shared cart provider stores only versioned variant IDs and quantities. The storefront layout does not receive the complete catalogue: a product detail page registers only its own purchasable merchandise, and the cart route resolves the published merchandise projection in its server boundary. On restore the cart drops invalid and unavailable items, caps stale quantities at stock, and saves the cleaned cart. Prices and product details always come from the scoped catalogue projection. If storage is unavailable, the cart can be used in memory for that tab until reload. Interactive selection and the cart require JavaScript. Product information and the native gallery remain available without it. The mock cart reserves no inventory. Future checkout must validate merchandise, prices, and stock on the server.
+
+Cart mutations use the Web Locks API when available, so overlapping same-origin tab updates serialize their latest storage read, stock check, and write. Browsers without Web Locks use a best-effort latest-read fallback; localStorage alone cannot guarantee atomic cross-tab updates, so concurrent writes can still be last-write-wins in those environments. Storage events continue to synchronize ordinary changes, and denied storage falls back to in-memory use for the current tab.
+
+### Open technical debt and manual checks
+
+- The Task 14 origin lifecycle test’s unset case can inherit `SAJED_SITE_URL` from a Next.js dotenv file. Run that case in a clean environment until the harness isolates dotenv configuration.
+- The origin lifecycle test’s fetch deadline can expire under concurrent browser-test load. Run the lifecycle suite separately to reduce contention.
+- Verify screen-reader announcements for selection, add confirmation, and cart updates. Check gallery and cart focus with text zoom and OS forced colors.
+- Verify the product gallery, cart controls, and filter Sheet on physical iOS and Android devices, including Sheet scrolling and dismissal and touch target sizes.
 
 ## Catalogue JavaScript measurements
 

@@ -31,7 +31,7 @@ export function ProductImageFrame({ image, sizes, className, loading, decorative
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card/75 ring-1 ring-primary/10 sm:size-12">
             <ImageIcon aria-hidden="true" className="size-4 sm:size-5" strokeWidth={1.5} />
           </span>
-          <span className="max-w-32 text-xs leading-snug wrap-anywhere">Kein Produktbild verfügbar</span>
+          {!decorative && <span className="max-w-32 text-xs leading-snug wrap-anywhere">Kein Produktbild verfügbar</span>}
         </div>
       )}
     </div>

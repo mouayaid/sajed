@@ -11,7 +11,7 @@ export const storefrontRoutes = {
   newArrivals: { label: "Neuheiten", href: "/neuheiten", status: "planned" },
   bestsellers: { label: "Bestseller", href: "/bestseller", status: "planned" },
   offers: { label: "Angebote", href: "/angebote", status: "planned" },
-  cart: { label: "Warenkorb", href: "/warenkorb", status: "planned" },
+  cart: { label: "Warenkorb", href: "/warenkorb", status: "available" },
   account: { label: "Mein Konto", href: "/konto", status: "planned" },
   contact: { label: "Kontakt", href: "/kontakt", status: "planned" },
 } as const satisfies Record<string, NavigationEntry>;
