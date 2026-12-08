@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCart } from "@/components/cart/cart-provider";
+import { HeaderSearch } from "@/components/layout/header-search";
 import {
   House, LayoutGrid, Mail, Menu, Package, ShoppingBag, Sparkles, Tag,
   TrendingUp, UserRound, X, type LucideIcon,
@@ -142,6 +143,7 @@ export function MobileMenu({ wordmark }: { wordmark: ReactNode }) {
           <SheetDescription className="col-span-full">{storeConfig.slogan}</SheetDescription>
         </SheetHeader>
         <nav aria-label="Shop-Navigation" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4">
+          <div className="mb-4 border-b border-border pb-4"><HeaderSearch /></div>
           <MenuLinks items={primaryItems} pathname={pathname} onNavigate={closeMenu} />
           <div className="mt-4 border-t border-border pt-4">
             <h3 className="mb-2 px-3 text-sm font-semibold text-primary">Mein Bereich</h3>

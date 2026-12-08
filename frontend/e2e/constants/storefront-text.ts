@@ -19,7 +19,7 @@ export const storefrontText = {
     placeholder: "Was suchst du?",
     name: "Produkte suchen",
     submit: "Suchen",
-    unavailableMessage: "Die Suche ist noch nicht verfügbar.",
+    helpMessage: "Suche nach Produkten, Kategorien oder Artikelnummern.",
   },
 
   availability: {
