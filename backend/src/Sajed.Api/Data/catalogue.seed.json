@@ -1,0 +1,1316 @@
+{
+  "categories": [
+    {
+      "id": "cat_001",
+      "name": "Haushalt & Wohnen",
+      "slug": "haushalt-wohnen",
+      "description": "Schöne und praktische Dinge für dein Zuhause.",
+      "displayOrder": 1,
+      "isActive": true
+    },
+    {
+      "id": "cat_002",
+      "name": "Mode & Accessoires",
+      "slug": "mode-accessoires",
+      "description": "Taschen und Accessoires für deinen persönlichen Stil.",
+      "displayOrder": 2,
+      "isActive": true
+    },
+    {
+      "id": "cat_003",
+      "name": "Elektronik & Zubehör",
+      "slug": "elektronik-zubehoer",
+      "description": "Kabel, Halterungen und Zubehör für deine Geräte.",
+      "displayOrder": 3,
+      "isActive": true
+    },
+    {
+      "id": "cat_004",
+      "name": "Reise & Freizeit",
+      "slug": "reise-freizeit",
+      "description": "Praktische Begleiter für Ausflüge und unterwegs.",
+      "displayOrder": 4,
+      "isActive": true
+    },
+    {
+      "id": "cat_005",
+      "name": "Büro & Schreibwaren",
+      "slug": "buero-schreibwaren",
+      "description": "Schreibwaren und Helfer für einen aufgeräumten Schreibtisch.",
+      "displayOrder": 5,
+      "isActive": true
+    },
+    {
+      "id": "cat_006",
+      "name": "Geschenke",
+      "slug": "geschenke",
+      "description": "Kleine Aufmerksamkeiten und Geschenkideen für besondere Anlässe.",
+      "displayOrder": 6,
+      "isActive": true
+    }
+  ],
+  "products": [
+    {
+      "images": [],
+      "options": [
+        {
+          "id": "color",
+          "name": "Farbe",
+          "values": [
+            {
+              "id": "cream",
+              "label": "Creme"
+            },
+            {
+              "id": "olive",
+              "label": "Olivgrün"
+            },
+            {
+              "id": "sand",
+              "label": "Sand"
+            },
+            {
+              "id": "clay",
+              "label": "Terrakotta"
+            }
+          ]
+        }
+      ],
+      "status": "published",
+      "isFeatured": true,
+      "updatedAt": "2026-02-03T10:30:00+01:00",
+      "id": "prd_001",
+      "name": "Keramik-Tasse",
+      "slug": "keramik-tasse",
+      "shortDescription": "Geriffelte Tasse für Kaffee oder Tee.",
+      "description": "Die leicht geriffelte Oberfläche liegt angenehm in der Hand. Die matte Glasur bringt einen ruhigen Ton auf den Frühstückstisch.",
+      "categoryIds": [
+        "cat_001",
+        "cat_006"
+      ],
+      "attributes": [
+        {
+          "name": "Material",
+          "value": "Keramik"
+        },
+        {
+          "name": "Fassungsvermögen",
+          "value": "320 ml"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_0101",
+          "sku": "SAJ-0101",
+          "priceCents": 1290,
+          "stockQuantity": 24,
+          "selectedOptions": {
+            "color": "cream"
+          },
+          "isActive": true,
+          "isDefault": true
+        },
+        {
+          "id": "var_0102",
+          "sku": "SAJ-0102",
+          "priceCents": 1390,
+          "stockQuantity": 4,
+          "selectedOptions": {
+            "color": "olive"
+          },
+          "isActive": true,
+          "isDefault": false
+        },
+        {
+          "id": "var_0103",
+          "sku": "SAJ-0103",
+          "priceCents": 1490,
+          "stockQuantity": 0,
+          "selectedOptions": {
+            "color": "sand"
+          },
+          "isActive": true,
+          "isDefault": false
+        },
+        {
+          "id": "var_0104",
+          "sku": "SAJ-0104",
+          "priceCents": 890,
+          "stockQuantity": 8,
+          "selectedOptions": {
+            "color": "clay"
+          },
+          "isActive": false,
+          "isDefault": false
+        }
+      ],
+      "createdAt": "2026-01-08T09:00:00+01:00"
+    },
+    {
+      "images": [
+        {
+          "id": "bambus-organizer-front",
+          "src": "/images/products/bambus-organizer.webp",
+          "alt": "Bambus-Organizer mit drei offenen Fächern, schräg von oben",
+          "displayOrder": 1,
+          "isPrimary": true
+        }
+      ],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-01-09T09:00:00+01:00",
+      "id": "prd_002",
+      "name": "Bambus-Organizer",
+      "slug": "bambus-organizer",
+      "shortDescription": "Ordnung für Schublade, Kommode oder Ablage.",
+      "description": "Drei offene Fächer geben Schlüsseln, Stiften und kleinen Haushaltsgegenständen einen festen Platz.",
+      "categoryIds": [
+        "cat_001",
+        "cat_005"
+      ],
+      "attributes": [
+        {
+          "name": "Material",
+          "value": "Bambus"
+        },
+        {
+          "name": "Maße",
+          "value": "26 × 16 × 5 cm"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_0201",
+          "sku": "SAJ-0201",
+          "priceCents": 1890,
+          "stockQuantity": 14,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-01-09T09:00:00+01:00"
+    },
+    {
+      "images": [
+        {
+          "id": "aufbewahrungskorb-front",
+          "src": "/images/products/aufbewahrungskorb-front.webp",
+          "alt": "Naturweißer Aufbewahrungskorb aus geflochtener Baumwolle",
+          "displayOrder": 1,
+          "isPrimary": true
+        },
+        {
+          "id": "aufbewahrungskorb-detail",
+          "src": "/images/products/aufbewahrungskorb-detail.webp",
+          "alt": "Detailansicht des geflochtenen Korbrands",
+          "displayOrder": 2,
+          "isPrimary": false
+        }
+      ],
+      "options": [
+        {
+          "id": "size",
+          "name": "Größe",
+          "values": [
+            {
+              "id": "small",
+              "label": "Klein (20 cm)"
+            },
+            {
+              "id": "large",
+              "label": "Groß (28 cm)"
+            }
+          ]
+        }
+      ],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-01-12T09:00:00+01:00",
+      "id": "prd_003",
+      "name": "Aufbewahrungskorb",
+      "slug": "aufbewahrungskorb",
+      "shortDescription": "Geflochtener Korb für Kleinigkeiten im Regal.",
+      "description": "Das geflochtene Baumwollseil gibt dem Korb eine weiche Haptik. Je nach Größe finden darin Waschlappen, Spielzeug oder Handarbeitsmaterial Platz.",
+      "categoryIds": [
+        "cat_001"
+      ],
+      "attributes": [
+        {
+          "name": "Material",
+          "value": "Baumwolle"
+        },
+        {
+          "name": "Farbe",
+          "value": "Naturweiß"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_0301",
+          "sku": "SAJ-0301",
+          "priceCents": 1590,
+          "stockQuantity": 3,
+          "selectedOptions": {
+            "size": "small"
+          },
+          "isActive": true,
+          "isDefault": true
+        },
+        {
+          "id": "var_0302",
+          "sku": "SAJ-0302",
+          "priceCents": 2290,
+          "stockQuantity": 0,
+          "selectedOptions": {
+            "size": "large"
+          },
+          "isActive": true,
+          "isDefault": false
+        }
+      ],
+      "createdAt": "2026-01-12T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [
+        {
+          "id": "color",
+          "name": "Farbe",
+          "values": [
+            {
+              "id": "sand",
+              "label": "Sand"
+            },
+            {
+              "id": "olive",
+              "label": "Olivgrün"
+            }
+          ]
+        }
+      ],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-01-13T09:00:00+01:00",
+      "id": "prd_004",
+      "name": "Dekokissen",
+      "slug": "dekokissen",
+      "shortDescription": "Strukturiertes Kissen für Sofa und Sessel.",
+      "description": "Der gewebte Bezug setzt einen dezenten Akzent auf dem Sofa. Über einen verdeckten Reißverschluss lässt sich das Inlett herausnehmen.",
+      "categoryIds": [
+        "cat_001"
+      ],
+      "attributes": [
+        {
+          "name": "Bezug",
+          "value": "Baumwolle"
+        },
+        {
+          "name": "Maße",
+          "value": "45 × 45 cm"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_0401",
+          "sku": "SAJ-0401",
+          "priceCents": 1990,
+          "stockQuantity": 0,
+          "selectedOptions": {
+            "color": "sand"
+          },
+          "isActive": true,
+          "isDefault": true
+        },
+        {
+          "id": "var_0402",
+          "sku": "SAJ-0402",
+          "priceCents": 1990,
+          "stockQuantity": 0,
+          "selectedOptions": {
+            "color": "olive"
+          },
+          "isActive": true,
+          "isDefault": false
+        }
+      ],
+      "createdAt": "2026-01-13T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [
+        {
+          "id": "color",
+          "name": "Farbe",
+          "values": [
+            {
+              "id": "natural",
+              "label": "Natur"
+            },
+            {
+              "id": "black",
+              "label": "Schwarz"
+            }
+          ]
+        }
+      ],
+      "status": "published",
+      "isFeatured": true,
+      "updatedAt": "2026-01-15T09:00:00+01:00",
+      "id": "prd_005",
+      "name": "Canvas-Tasche",
+      "slug": "canvas-tasche",
+      "shortDescription": "Schlichte Stofftasche mit langen Tragegriffen.",
+      "description": "Die Tasche aus festem Baumwollgewebe bietet Platz für Einkäufe oder Bücher. In der kleinen Innentasche bleiben Schlüssel griffbereit.",
+      "categoryIds": [
+        "cat_002",
+        "cat_004"
+      ],
+      "attributes": [
+        {
+          "name": "Material",
+          "value": "Baumwollcanvas"
+        },
+        {
+          "name": "Maße",
+          "value": "38 × 34 × 10 cm"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_0501",
+          "sku": "SAJ-0501",
+          "priceCents": 1490,
+          "stockQuantity": 19,
+          "selectedOptions": {
+            "color": "natural"
+          },
+          "isActive": true,
+          "isDefault": true
+        },
+        {
+          "id": "var_0502",
+          "sku": "SAJ-0502",
+          "priceCents": 1490,
+          "stockQuantity": 5,
+          "selectedOptions": {
+            "color": "black"
+          },
+          "isActive": true,
+          "isDefault": false
+        }
+      ],
+      "createdAt": "2026-01-15T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-01-16T09:00:00+01:00",
+      "id": "prd_006",
+      "name": "Geldbörse",
+      "slug": "geldboerse",
+      "shortDescription": "Kompakte Geldbörse mit Kartenfächern.",
+      "description": "Vier Kartenfächer, ein Fach für Geldscheine und ein Münzfach mit Druckknopf halten den Inhalt übersichtlich.",
+      "categoryIds": [
+        "cat_002"
+      ],
+      "attributes": [
+        {
+          "name": "Obermaterial",
+          "value": "Kunstleder"
+        },
+        {
+          "name": "Farbe",
+          "value": "Dunkelbraun"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_0601",
+          "sku": "SAJ-0601",
+          "priceCents": 1790,
+          "stockQuantity": 0,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-01-16T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-01-19T09:00:00+01:00",
+      "id": "prd_007",
+      "name": "Sonnenbrille",
+      "slug": "sonnenbrille",
+      "shortDescription": "Sonnenbrille mit rundlicher Fassung.",
+      "description": "Die braun getönte Fassung mit dezentem Muster passt zu schlichten Sommerlooks. Ein Stoffbeutel dient zur Aufbewahrung.",
+      "categoryIds": [
+        "cat_002",
+        "cat_004"
+      ],
+      "attributes": [
+        {
+          "name": "Fassung",
+          "value": "Kunststoff"
+        },
+        {
+          "name": "Gläserfarbe",
+          "value": "Braun"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_0701",
+          "sku": "SAJ-0701",
+          "priceCents": 2490,
+          "stockQuantity": 9,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-01-19T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [
+        {
+          "id": "color",
+          "name": "Farbe",
+          "values": [
+            {
+              "id": "black",
+              "label": "Schwarz"
+            },
+            {
+              "id": "brown",
+              "label": "Braun"
+            }
+          ]
+        },
+        {
+          "id": "size",
+          "name": "Länge",
+          "values": [
+            {
+              "id": "85",
+              "label": "85 cm"
+            },
+            {
+              "id": "95",
+              "label": "95 cm"
+            }
+          ]
+        }
+      ],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-01-20T09:00:00+01:00",
+      "id": "prd_008",
+      "name": "Gürtel",
+      "slug": "guertel",
+      "shortDescription": "Alltagsgürtel mit schlichter Metallschließe.",
+      "description": "Der 3 cm breite Gürtel passt gut zu Jeans und Chinos. Die matte Schließe hält den Look dezent.",
+      "categoryIds": [
+        "cat_002"
+      ],
+      "attributes": [
+        {
+          "name": "Obermaterial",
+          "value": "Kunstleder"
+        },
+        {
+          "name": "Breite",
+          "value": "3 cm"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_0801",
+          "sku": "SAJ-0801",
+          "priceCents": 1990,
+          "stockQuantity": 8,
+          "selectedOptions": {
+            "color": "black",
+            "size": "85"
+          },
+          "isActive": true,
+          "isDefault": true
+        },
+        {
+          "id": "var_0802",
+          "sku": "SAJ-0802",
+          "priceCents": 1990,
+          "stockQuantity": 2,
+          "selectedOptions": {
+            "color": "black",
+            "size": "95"
+          },
+          "isActive": true,
+          "isDefault": false
+        },
+        {
+          "id": "var_0803",
+          "sku": "SAJ-0803",
+          "priceCents": 1990,
+          "stockQuantity": 0,
+          "selectedOptions": {
+            "color": "brown",
+            "size": "95"
+          },
+          "isActive": true,
+          "isDefault": false
+        }
+      ],
+      "createdAt": "2026-01-20T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": true,
+      "updatedAt": "2026-01-22T09:00:00+01:00",
+      "id": "prd_009",
+      "name": "Bluetooth-Kopfhörer",
+      "slug": "bluetooth-kopfhoerer",
+      "shortDescription": "Kabelloser Bügelkopfhörer für Musik und Podcasts.",
+      "description": "Der Kopfhörer hat gepolsterte Ohrmuscheln und einen verstellbaren Bügel. Die Bedientasten sitzen an der rechten Ohrmuschel.",
+      "categoryIds": [
+        "cat_003"
+      ],
+      "attributes": [
+        {
+          "name": "Bauform",
+          "value": "Bügelkopfhörer"
+        },
+        {
+          "name": "Farbe",
+          "value": "Anthrazit"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_0901",
+          "sku": "SAJ-0901",
+          "priceCents": 3990,
+          "stockQuantity": 6,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-01-22T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [
+        {
+          "id": "length",
+          "name": "Länge",
+          "values": [
+            {
+              "id": "one-meter",
+              "label": "1 m"
+            },
+            {
+              "id": "two-meters",
+              "label": "2 m"
+            }
+          ]
+        }
+      ],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-01-23T09:00:00+01:00",
+      "id": "prd_010",
+      "name": "USB-C-Ladekabel",
+      "slug": "usb-c-ladekabel",
+      "shortDescription": "Textilummanteltes USB-C-Kabel in zwei Längen.",
+      "description": "An beiden Enden befindet sich ein USB-C-Stecker. Die kurze Ausführung passt in die Reisetasche, die längere bietet mehr Spielraum am Schreibtisch.",
+      "categoryIds": [
+        "cat_003",
+        "cat_004"
+      ],
+      "attributes": [
+        {
+          "name": "Anschlüsse",
+          "value": "USB-C auf USB-C"
+        },
+        {
+          "name": "Farbe",
+          "value": "Anthrazit"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_1001",
+          "sku": "SAJ-1001",
+          "priceCents": 790,
+          "stockQuantity": 26,
+          "selectedOptions": {
+            "length": "one-meter"
+          },
+          "isActive": true,
+          "isDefault": true
+        },
+        {
+          "id": "var_1002",
+          "sku": "SAJ-1002",
+          "priceCents": 990,
+          "stockQuantity": 3,
+          "selectedOptions": {
+            "length": "two-meters"
+          },
+          "isActive": true,
+          "isDefault": false
+        }
+      ],
+      "createdAt": "2026-01-23T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-01-26T09:00:00+01:00",
+      "id": "prd_011",
+      "name": "Smartphone-Halterung",
+      "slug": "smartphone-halterung",
+      "shortDescription": "Klappbarer Ständer für den Tisch.",
+      "description": "Der Ständer hält das Smartphone beim Lesen und bei Videoanrufen im Blick. Zusammengefaltet lässt er sich in einer Schublade verstauen.",
+      "categoryIds": [
+        "cat_003",
+        "cat_005"
+      ],
+      "attributes": [
+        {
+          "name": "Material",
+          "value": "Aluminium und Kunststoff"
+        },
+        {
+          "name": "Farbe",
+          "value": "Silbergrau"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_1101",
+          "sku": "SAJ-1101",
+          "priceCents": 1290,
+          "stockQuantity": 11,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-01-26T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-01-27T09:00:00+01:00",
+      "id": "prd_012",
+      "name": "Induktive Ladestation",
+      "slug": "induktive-ladestation",
+      "shortDescription": "Flache Ladeschale für kompatible Smartphones.",
+      "description": "Die runde Ladeschale lässt sich auf dem Nachttisch oder Schreibtisch platzieren. Das Smartphone wird mittig auf die Oberfläche gelegt.",
+      "categoryIds": [
+        "cat_003"
+      ],
+      "attributes": [
+        {
+          "name": "Form",
+          "value": "Rund"
+        },
+        {
+          "name": "Durchmesser",
+          "value": "9 cm"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_1201",
+          "sku": "SAJ-1201",
+          "priceCents": 2290,
+          "stockQuantity": 0,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-01-27T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [
+        {
+          "id": "color",
+          "name": "Farbe",
+          "values": [
+            {
+              "id": "olive",
+              "label": "Olivgrün"
+            },
+            {
+              "id": "black",
+              "label": "Schwarz"
+            }
+          ]
+        }
+      ],
+      "status": "published",
+      "isFeatured": true,
+      "updatedAt": "2026-01-29T09:00:00+01:00",
+      "id": "prd_013",
+      "name": "City-Rucksack",
+      "slug": "city-rucksack",
+      "shortDescription": "Kompakter Rucksack für Stadt und Arbeitsweg.",
+      "description": "Ein separates Innenfach hält ein Notizbuch griffbereit. In das Reißverschlussfach an der Vorderseite passen Schlüssel und Fahrkarte.",
+      "categoryIds": [
+        "cat_004",
+        "cat_002"
+      ],
+      "attributes": [
+        {
+          "name": "Obermaterial",
+          "value": "Polyester"
+        },
+        {
+          "name": "Volumen",
+          "value": "14 l"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_1301",
+          "sku": "SAJ-1301",
+          "priceCents": 3490,
+          "stockQuantity": 12,
+          "selectedOptions": {
+            "color": "olive"
+          },
+          "isActive": true,
+          "isDefault": true
+        },
+        {
+          "id": "var_1302",
+          "sku": "SAJ-1302",
+          "priceCents": 3490,
+          "stockQuantity": 0,
+          "selectedOptions": {
+            "color": "black"
+          },
+          "isActive": true,
+          "isDefault": false
+        }
+      ],
+      "createdAt": "2026-01-29T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [
+        {
+          "id": "volume",
+          "name": "Fassungsvermögen",
+          "values": [
+            {
+              "id": "500",
+              "label": "500 ml"
+            },
+            {
+              "id": "750",
+              "label": "750 ml"
+            }
+          ]
+        }
+      ],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-01-30T09:00:00+01:00",
+      "id": "prd_014",
+      "name": "Edelstahl-Trinkflasche",
+      "slug": "edelstahl-trinkflasche",
+      "shortDescription": "Schlichte Trinkflasche mit Schraubverschluss.",
+      "description": "Die Flasche hat eine breite Öffnung zum Befüllen und Reinigen. Der Deckel besitzt eine kleine Trageschlaufe.",
+      "categoryIds": [
+        "cat_004",
+        "cat_001"
+      ],
+      "attributes": [
+        {
+          "name": "Flaschenkörper",
+          "value": "Edelstahl"
+        },
+        {
+          "name": "Farbe",
+          "value": "Silber"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_1401",
+          "sku": "SAJ-1401",
+          "priceCents": 1990,
+          "stockQuantity": 21,
+          "selectedOptions": {
+            "volume": "500"
+          },
+          "isActive": true,
+          "isDefault": true
+        },
+        {
+          "id": "var_1402",
+          "sku": "SAJ-1402",
+          "priceCents": 2490,
+          "stockQuantity": 0,
+          "selectedOptions": {
+            "volume": "750"
+          },
+          "isActive": true,
+          "isDefault": false
+        }
+      ],
+      "createdAt": "2026-01-30T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-02-02T09:00:00+01:00",
+      "id": "prd_015",
+      "name": "Reise-Organizer",
+      "slug": "reise-organizer",
+      "shortDescription": "Reißverschlussetui für Reisedokumente.",
+      "description": "Im aufklappbaren Etui finden Reisepass, Buchungsunterlagen und Karten ihren Platz. Ein Innenfach hilft dabei, kleinere Zettel wiederzufinden.",
+      "categoryIds": [
+        "cat_004"
+      ],
+      "attributes": [
+        {
+          "name": "Material",
+          "value": "Polyester"
+        },
+        {
+          "name": "Maße",
+          "value": "23 × 13 cm"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_1501",
+          "sku": "SAJ-1501",
+          "priceCents": 1690,
+          "stockQuantity": 4,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-02-02T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-02-03T09:00:00+01:00",
+      "id": "prd_016",
+      "name": "Kulturbeutel",
+      "slug": "kulturbeutel",
+      "shortDescription": "Kompakter Waschbeutel mit seitlicher Schlaufe.",
+      "description": "Eine breite Öffnung gibt den Blick auf Zahnbürste und Pflegeprodukte frei. Ein Innenfach hält kleinere Utensilien getrennt.",
+      "categoryIds": [
+        "cat_004"
+      ],
+      "attributes": [
+        {
+          "name": "Obermaterial",
+          "value": "Polyester"
+        },
+        {
+          "name": "Maße",
+          "value": "22 × 13 × 9 cm"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_1601",
+          "sku": "SAJ-1601",
+          "priceCents": 1490,
+          "stockQuantity": 0,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-02-03T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [
+        {
+          "id": "color",
+          "name": "Farbe",
+          "values": [
+            {
+              "id": "olive",
+              "label": "Olivgrün"
+            },
+            {
+              "id": "sand",
+              "label": "Sand"
+            }
+          ]
+        }
+      ],
+      "status": "published",
+      "isFeatured": true,
+      "updatedAt": "2026-02-05T09:00:00+01:00",
+      "id": "prd_017",
+      "name": "Premium-Notizbuch",
+      "slug": "premium-notizbuch",
+      "shortDescription": "Gebundenes Notizbuch mit Punktraster.",
+      "description": "Das dezente Punktraster eignet sich für Skizzen und Listen. Ein Leseband markiert die aktuelle Seite.",
+      "categoryIds": [
+        "cat_005",
+        "cat_006"
+      ],
+      "attributes": [
+        {
+          "name": "Format",
+          "value": "A5"
+        },
+        {
+          "name": "Umfang",
+          "value": "160 Seiten"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_1701",
+          "sku": "SAJ-1701",
+          "priceCents": 1290,
+          "stockQuantity": 20,
+          "selectedOptions": {
+            "color": "olive"
+          },
+          "isActive": true,
+          "isDefault": true
+        },
+        {
+          "id": "var_1702",
+          "sku": "SAJ-1702",
+          "priceCents": 1290,
+          "stockQuantity": 2,
+          "selectedOptions": {
+            "color": "sand"
+          },
+          "isActive": true,
+          "isDefault": false
+        }
+      ],
+      "createdAt": "2026-02-05T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-02-06T09:00:00+01:00",
+      "id": "prd_018",
+      "name": "Kugelschreiber-Set",
+      "slug": "kugelschreiber-set",
+      "shortDescription": "Drei Druckkugelschreiber in gedeckten Farben.",
+      "description": "Die Stifte in Sand, Olivgrün und Anthrazit haben jeweils einen Clip für Notizbuch oder Tasche. Alle drei schreiben mit schwarzer Tinte.",
+      "categoryIds": [
+        "cat_005"
+      ],
+      "attributes": [
+        {
+          "name": "Schreibfarbe",
+          "value": "Schwarz"
+        },
+        {
+          "name": "Lieferumfang",
+          "value": "3 Stifte"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_1801",
+          "sku": "SAJ-1801",
+          "priceCents": 890,
+          "stockQuantity": 18,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-02-06T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-02-09T09:00:00+01:00",
+      "id": "prd_019",
+      "name": "Schreibtisch-Organizer",
+      "slug": "schreibtisch-organizer",
+      "shortDescription": "Tischablage für Stifte, Zettel und Kleinteile.",
+      "description": "Ein hohes Stiftfach und zwei flache Ablagen halten häufig genutzte Dinge griffbereit. Die abgerundeten Ecken passen zu einem schlichten Arbeitsplatz.",
+      "categoryIds": [
+        "cat_005",
+        "cat_001"
+      ],
+      "attributes": [
+        {
+          "name": "Material",
+          "value": "Pulverbeschichtetes Metall"
+        },
+        {
+          "name": "Maße",
+          "value": "21 × 12 × 9 cm"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_1901",
+          "sku": "SAJ-1901",
+          "priceCents": 2490,
+          "stockQuantity": 7,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-02-09T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-02-10T09:00:00+01:00",
+      "id": "prd_020",
+      "name": "Wochenplaner",
+      "slug": "wochenplaner",
+      "shortDescription": "Undatierter Abreißblock für deine Woche.",
+      "description": "Sieben Tagesfelder und eine freie Notizspalte bieten Platz für Termine und Aufgaben. Ohne vorgedrucktes Datum kannst du jederzeit anfangen.",
+      "categoryIds": [
+        "cat_005"
+      ],
+      "attributes": [
+        {
+          "name": "Format",
+          "value": "A4 quer"
+        },
+        {
+          "name": "Umfang",
+          "value": "50 Blatt"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_2001",
+          "sku": "SAJ-2001",
+          "priceCents": 990,
+          "stockQuantity": 5,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-02-10T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-02-12T09:00:00+01:00",
+      "id": "prd_021",
+      "name": "Geschenkbox",
+      "slug": "geschenkbox",
+      "shortDescription": "Befüllbare Box für kleine Geschenke.",
+      "description": "Die feste Box mit abnehmbarem Deckel lässt sich mit kleinen Aufmerksamkeiten füllen. Naturfarbenes Seidenpapier und eine unbeschriftete Karte liegen bei.",
+      "categoryIds": [
+        "cat_006"
+      ],
+      "attributes": [
+        {
+          "name": "Material",
+          "value": "Karton"
+        },
+        {
+          "name": "Maße",
+          "value": "24 × 18 × 9 cm"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_2101",
+          "sku": "SAJ-2101",
+          "priceCents": 2990,
+          "stockQuantity": 7,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-02-12T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [
+        {
+          "id": "scent",
+          "name": "Duft",
+          "values": [
+            {
+              "id": "cedar",
+              "label": "Zedernholz"
+            },
+            {
+              "id": "vanilla",
+              "label": "Vanille"
+            }
+          ]
+        }
+      ],
+      "status": "published",
+      "isFeatured": true,
+      "updatedAt": "2026-02-13T09:00:00+01:00",
+      "id": "prd_022",
+      "name": "Duftkerze",
+      "slug": "duftkerze",
+      "shortDescription": "Duftkerze im schlichten Glas.",
+      "description": "Die Kerze ist in zwei Duftnoten erhältlich. Das matte Glas setzt auf einem Beistelltisch oder Regal einen dezenten Akzent.",
+      "categoryIds": [
+        "cat_006",
+        "cat_001"
+      ],
+      "attributes": [
+        {
+          "name": "Gefäß",
+          "value": "Mattes Glas"
+        },
+        {
+          "name": "Füllmenge",
+          "value": "150 g"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_2201",
+          "sku": "SAJ-2201",
+          "priceCents": 1190,
+          "stockQuantity": 0,
+          "selectedOptions": {
+            "scent": "cedar"
+          },
+          "isActive": true,
+          "isDefault": true
+        },
+        {
+          "id": "var_2202",
+          "sku": "SAJ-2202",
+          "priceCents": 1190,
+          "stockQuantity": 4,
+          "selectedOptions": {
+            "scent": "vanilla"
+          },
+          "isActive": true,
+          "isDefault": false
+        }
+      ],
+      "createdAt": "2026-02-13T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-02-16T09:00:00+01:00",
+      "id": "prd_023",
+      "name": "Kaffee-Geschenkset",
+      "slug": "kaffee-geschenkset",
+      "shortDescription": "Kaffeebohnen und Keramiktasse in einer Geschenkpackung.",
+      "description": "Das Set verbindet eine Packung ganzer Bohnen mit einer cremefarbenen Keramiktasse. Es ist als kleine Aufmerksamkeit für Kaffeeliebhaber gedacht.",
+      "categoryIds": [
+        "cat_006",
+        "cat_001"
+      ],
+      "attributes": [
+        {
+          "name": "Inhalt",
+          "value": "250 g Kaffeebohnen und 1 Tasse"
+        },
+        {
+          "name": "Farbe der Tasse",
+          "value": "Creme"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_2301",
+          "sku": "SAJ-2301",
+          "priceCents": 2790,
+          "stockQuantity": 8,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-02-16T09:00:00+01:00"
+    },
+    {
+      "images": [],
+      "options": [],
+      "status": "published",
+      "isFeatured": false,
+      "updatedAt": "2026-02-17T09:00:00+01:00",
+      "id": "prd_024",
+      "name": "Schlüsselanhänger",
+      "slug": "schluesselanhaenger",
+      "shortDescription": "Schlüsselring mit kurzer Stoffschlaufe.",
+      "description": "Die gewebte Schlaufe lässt sich in der Tasche leicht ertasten. Am Metallring finden mehrere Schlüssel Platz.",
+      "categoryIds": [
+        "cat_006",
+        "cat_002"
+      ],
+      "attributes": [
+        {
+          "name": "Material",
+          "value": "Baumwolle und Metall"
+        },
+        {
+          "name": "Farbe",
+          "value": "Olivgrün"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_2401",
+          "sku": "SAJ-2401",
+          "priceCents": 690,
+          "stockQuantity": 0,
+          "selectedOptions": {},
+          "isActive": true,
+          "isDefault": true
+        }
+      ],
+      "createdAt": "2026-02-17T09:00:00+01:00"
+    }
+  ]
+}

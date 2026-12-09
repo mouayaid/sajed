@@ -1,0 +1,81 @@
+using Microsoft.EntityFrameworkCore;
+using Sajed.Api.Domain;
+
+namespace Sajed.Api.Data;
+
+public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> options) : DbContext(options)
+{
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
+    public DbSet<ProductAttribute> ProductAttributes => Set<ProductAttribute>();
+    public DbSet<ProductOption> ProductOptions => Set<ProductOption>();
+    public DbSet<OptionValue> OptionValues => Set<OptionValue>();
+    public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
+    public DbSet<VariantOption> VariantOptions => Set<VariantOption>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        model.Entity<Category>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.Slug).IsUnique();
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.Slug).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            entity.HasOne(x => x.ParentCategory).WithMany(x => x.Children)
+                .HasForeignKey(x => x.ParentCategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<Product>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.Slug).IsUnique();
+            entity.HasIndex(x => new { x.Status, x.CreatedAt });
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.Slug).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(240).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+        });
+
+        model.Entity<ProductCategory>().HasKey(x => new { x.ProductId, x.CategoryId });
+        model.Entity<ProductCategory>().HasOne(x => x.Product).WithMany(x => x.ProductCategories).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<ProductCategory>().HasOne(x => x.Category).WithMany(x => x.ProductCategories).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+
+        model.Entity<ProductImage>().HasKey(x => x.Id);
+        model.Entity<ProductImage>().HasIndex(x => new { x.ProductId, x.DisplayOrder });
+        model.Entity<ProductImage>().HasOne(x => x.Product).WithMany(x => x.Images).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+
+        model.Entity<ProductAttribute>().HasKey(x => x.Id);
+        model.Entity<ProductAttribute>().HasIndex(x => x.ProductId);
+        model.Entity<ProductAttribute>().HasOne(x => x.Product).WithMany(x => x.Attributes).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+
+        model.Entity<ProductOption>().HasKey(x => new { x.ProductId, x.Id });
+        model.Entity<ProductOption>().HasOne(x => x.Product).WithMany(x => x.Options).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<OptionValue>().HasKey(x => new { x.ProductId, x.ProductOptionId, x.Id });
+        model.Entity<OptionValue>().HasOne(x => x.ProductOption).WithMany(x => x.Values)
+            .HasForeignKey(x => new { x.ProductId, x.ProductOptionId }).OnDelete(DeleteBehavior.Cascade);
+
+        model.Entity<ProductVariant>().HasKey(x => x.Id);
+        model.Entity<ProductVariant>().HasIndex(x => x.Sku).IsUnique();
+        model.Entity<ProductVariant>().HasIndex(x => new { x.ProductId, x.IsActive, x.StockQuantity });
+        model.Entity<ProductVariant>().Property(x => x.PriceCents).HasColumnType("bigint");
+        model.Entity<ProductVariant>().Property(x => x.ComparisonPriceCents).HasColumnType("bigint");
+        model.Entity<ProductVariant>().ToTable("ProductVariants", table =>
+        {
+            table.HasCheckConstraint("CK_ProductVariant_PriceCents_NonNegative", "\"PriceCents\" >= 0");
+            table.HasCheckConstraint("CK_ProductVariant_StockQuantity_NonNegative", "\"StockQuantity\" >= 0");
+        });
+        model.Entity<ProductVariant>().HasOne(x => x.Product).WithMany(x => x.Variants).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<ProductVariant>().HasOne(x => x.Image).WithMany().HasForeignKey(x => x.ImageId).OnDelete(DeleteBehavior.SetNull);
+
+        model.Entity<VariantOption>().HasKey(x => new { x.VariantId, x.ProductId, x.ProductOptionId, x.OptionValueId });
+        model.Entity<VariantOption>().HasIndex(x => new { x.VariantId, x.ProductOptionId }).IsUnique();
+        model.Entity<VariantOption>().HasOne(x => x.Variant).WithMany(x => x.VariantOptions).HasForeignKey(x => x.VariantId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<VariantOption>().HasOne(x => x.OptionValue).WithMany(x => x.VariantOptions)
+            .HasForeignKey(x => new { x.ProductId, x.ProductOptionId, x.OptionValueId }).OnDelete(DeleteBehavior.Restrict);
+        model.Entity<ProductVariant>().HasIndex(x => x.ProductId).IsUnique()
+            .HasFilter("\"IsActive\" = TRUE AND \"IsDefault\" = TRUE");
+    }
+}

@@ -11,6 +11,7 @@ import type { InventoryAvailability, Product } from "../types/product";
 export type CatalogSort = "name-asc" | "name-desc" | "price-asc" | "price-desc" | "newest";
 
 export interface CatalogQuery {
+  readonly featuredOnly?: boolean;
   /** Mandatory direct membership, typically set by the category route. */
   readonly categorySlug?: string;
   /** Additional direct memberships. An item may match any selected visible category. */
@@ -235,4 +236,59 @@ export function createMockCatalogService(
   };
 }
 
-export const catalogService: CatalogService = createMockCatalogService();
+/** Explicit server-side REST adapter. A configured API is authoritative; fetch failures are surfaced. */
+export function createApiCatalogService(baseUrl: string): CatalogService {
+  const root = baseUrl.replace(/\/$/, "");
+  async function request<T>(path: string): Promise<T> {
+    const response = await fetch(`${root}${path}`, { cache: "force-cache", next: { revalidate: 60 } });
+    if (!response.ok) throw new Error(`Catalogue API request failed (${response.status}).`);
+    return response.json() as Promise<T>;
+  }
+  async function requestOptional<T>(path: string): Promise<T | null> {
+    const response = await fetch(`${root}${path}`, { cache: "force-cache", next: { revalidate: 60 } });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`Catalogue API request failed (${response.status}).`);
+    return response.json() as Promise<T>;
+  }
+  function queryString(query: CatalogQuery = {}): string {
+    const params = new URLSearchParams();
+    if (query.search) params.set("q", query.search);
+    if (query.categorySlug) params.set("category", query.categorySlug);
+    for (const slug of query.categorySlugs ?? []) params.append("category", slug);
+    if (query.minPriceCents !== undefined) params.set("minPriceCents", String(query.minPriceCents));
+    if (query.maxPriceCents !== undefined) params.set("maxPriceCents", String(query.maxPriceCents));
+    if (query.availability) params.set("availability", query.availability);
+    if (query.inStockOnly) params.set("inStockOnly", "true");
+    if (query.sort) params.set("sort", query.sort);
+    if (query.featuredOnly) params.set("featuredOnly", "true");
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.pageSize !== undefined) params.set("pageSize", String(Math.min(query.pageSize, 100)));
+    return params.toString() ? `?${params}` : "";
+  }
+  async function getAllProducts(query: CatalogQuery): Promise<CatalogPage<Product>> {
+    const pageSize = 100;
+    const first = await request<CatalogPage<Product>>(`/products${queryString({ ...query, page: 1, pageSize })}`);
+    const pages = await Promise.all(Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, index) =>
+      request<CatalogPage<Product>>(`/products${queryString({ ...query, page: index + 2, pageSize })}`)));
+    return { ...first, items: [first, ...pages].flatMap((page) => page.items), page: 1, pageSize: first.totalItems };
+  }
+  return {
+    getCategories: () => request<readonly Category[]>("/categories"),
+    async getCategoryBySlug(slug) { return (await request<readonly Category[]>("/categories")).find((category) => category.slug === slug) ?? null; },
+    async getCategoryProductCounts(ids) {
+      const products = (await getAllProducts({})).items;
+      return new Map(ids.map((id) => [id, products.filter((product) => product.categoryIds.includes(id)).length]));
+    },
+    getProducts: (query = {}) => (query.pageSize !== undefined && query.pageSize > 100 ? getAllProducts(query) : request<CatalogPage<Product>>(`/products${queryString(query)}`)),
+    async getProductBySlug(slug) { return requestOptional<Product>(`/products/${encodeURIComponent(slug)}`); },
+    getProductsByCategory: (slug, query = {}) => request<CatalogPage<Product>>(`/products${queryString({ ...query, categorySlug: slug })}`),
+    getFeaturedProducts: (query = {}) => request<CatalogPage<Product>>(`/products${queryString({ ...query, featuredOnly: true })}`),
+    getNewestProducts: (query = {}) => request<CatalogPage<Product>>(`/products${queryString({ ...query, sort: "newest" })}`),
+    searchProducts: (search, query = {}) => request<CatalogPage<Product>>(`/products${queryString({ ...query, search })}`),
+  };
+}
+
+const catalogueApiUrl = process.env.SAJED_CATALOGUE_API_URL?.trim();
+export const catalogService: CatalogService = catalogueApiUrl
+  ? createApiCatalogService(catalogueApiUrl)
+  : createMockCatalogService();
