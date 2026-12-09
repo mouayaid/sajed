@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Sajed.Api.Domain;
 
 namespace Sajed.Api.Data;
 
-public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> options) : DbContext(options)
+public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> options) : IdentityDbContext<Domain.ApplicationUser>(options)
 {
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Product> Products => Set<Product>();
@@ -17,6 +18,12 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        base.OnModelCreating(model);
+        model.Entity<ApplicationUser>()
+            .HasIndex(user => user.NormalizedEmail)
+            .IsUnique()
+            .HasFilter("\"NormalizedEmail\" IS NOT NULL");
+
         model.Entity<Category>(entity =>
         {
             entity.HasKey(x => x.Id);

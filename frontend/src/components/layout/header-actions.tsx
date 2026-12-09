@@ -1,10 +1,11 @@
 "use client";
 
-import { ShoppingBag, UserRound } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCart } from "@/components/cart/cart-provider";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { AccountControl } from "@/components/auth/account-control";
 import { storefrontRoutes } from "@/config/navigation";
 import { formatNumber } from "@/lib/format";
 
@@ -12,17 +13,14 @@ const actionClassName =
   "relative h-11 w-11 gap-2 px-0 text-muted-foreground disabled:opacity-100 lg:w-auto lg:px-3";
 
 export function HeaderActions() {
-  const { account, cart } = storefrontRoutes;
+  const { cart } = storefrontRoutes;
   const { quantity } = useCart();
   const pathname = usePathname();
   const formattedCount = formatNumber(quantity);
 
   return (
     <div className="flex items-center lg:gap-1">
-      <Button type="button" variant="ghost" disabled aria-label={account.label} className={actionClassName}>
-        <UserRound aria-hidden="true" className="size-5" />
-        <span className="hidden lg:inline">{account.label}</span>
-      </Button>
+      <AccountControl />
       <Link
         href={cart.href}
         prefetch={false}
