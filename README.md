@@ -25,7 +25,7 @@ Checkout and several planned navigation destinations are currently unavailable i
 | Status | Technologies |
 | --- | --- |
 | Implemented | Next.js App Router, React, TypeScript, Tailwind CSS v4, shadcn/ui with Base UI, Lucide React, Node.js test runner, Playwright, Git |
-| Planned | ASP.NET Core 10, Entity Framework Core 10, PostgreSQL, REST API, Docker, GitHub Actions |
+| Implemented foundation | ASP.NET Core 10, Entity Framework Core 10, PostgreSQL, REST catalogue API, Docker Compose |
 
 ## Architecture
 
@@ -44,16 +44,18 @@ flowchart LR
         Catalogue --> Fixtures[Typed mock fixtures]
     end
 
-    subgraph Future[Planned backend]
+    subgraph Backend[Database foundation]
         API[ASP.NET Core REST API] --> Modules[Commerce modules]
         Modules --> EF[Entity Framework Core]
         EF --> DB[(PostgreSQL)]
     end
 
-    Catalogue -. Planned API integration .-> API
+    Catalogue -. Optional explicit API adapter .-> API
 ```
 
-The planned backend is a modular monolith. Catalogue, inventory, and other commerce modules will share a deployment and use PostgreSQL for persistence. A future REST adapter can supply visible categories, direct membership counts, and sorted product pages through the existing catalogue service. The current fixtures are development data.
+The backend is a modular monolith foundation. Catalogue, inventory, and other commerce modules will share a deployment and use PostgreSQL for persistence. Set `SAJED_CATALOGUE_API_URL` on the server to use the explicit REST adapter; when it is unset, the storefront intentionally continues using development fixtures. API failures are surfaced rather than silently falling back.
+
+Database-backed catalogue responses currently use a 60-second Next.js revalidation window. Product details, prices, and stock can therefore be temporarily stale; this is not a strict freshness guarantee. Future catalogue administration should invalidate affected routes, and checkout must validate prices and inventory against the authoritative backend.
 
 ## Repository structure
 
