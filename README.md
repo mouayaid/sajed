@@ -57,6 +57,9 @@ The backend is a modular monolith foundation. Catalogue, inventory, and other co
 
 Database-backed catalogue responses currently use a 60-second Next.js revalidation window. Product details, prices, and stock can therefore be temporarily stale; this is not a strict freshness guarantee. Future catalogue administration should invalidate affected routes, and checkout must validate prices and inventory against the authoritative backend.
 
+Authentication uses backend Identity with HttpOnly cookies. German login and registration pages are available at `/anmelden` and `/registrieren`, with server-side authentication proxying. Set `SAJED_ADMIN_EMAIL` and `SAJED_ADMIN_PASSWORD` for explicit, idempotent local administrator provisioning. Development email confirmation and password-reset messages are written to `backend/src/Sajed.Api/dev-mail/`; production email delivery is not configured.
+State-changing proxy requests forward the antiforgery token in `X-CSRF-TOKEN`; normalized email uniqueness and confirmed-email login are enforced by the backend. Authentication endpoints use a development fixed-window limiter. A real production email provider is required before deploying outside Development.
+
 ## Repository structure
 
 | Directory | Purpose |

@@ -1,0 +1,31 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { AuthFields } from "./auth-fields";
+
+export function AuthForm({ mode }: { mode: "login" | "register" }) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const router = useRouter();
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(null);
+    const form = new FormData(event.currentTarget);
+    const credentials = Object.fromEntries(form);
+    const payload = mode === "login" ? { ...credentials, rememberMe: form.has("rememberMe") } : credentials;
+    const csrf = await fetch("/api/auth/csrf").then((response) => response.json() as Promise<{ token?: string }>);
+    const response = await fetch(`/api/auth/${mode}`, { method: "POST", headers: { "content-type": "application/json", ...(csrf.token ? { "X-CSRF-TOKEN": csrf.token } : {}) }, body: JSON.stringify(payload) });
+    if (!response.ok) setError("Die Eingaben konnten nicht verarbeitet werden."); else { window.dispatchEvent(new Event("sajed-auth-changed")); router.push("/"); }
+    setBusy(false);
+  }
+  return <form method="post" onSubmit={submit} className="grid gap-4" noValidate>
+    <AuthFields>
+      <label className="grid gap-1"><span>E-Mail-Adresse</span><input name="email" type="email" required autoComplete="email" className="rounded border p-2" /></label>
+      <label className="grid gap-1"><span>Passwort</span><span className="flex gap-2"><input name="password" type={showPassword ? "text" : "password"} required minLength={12} autoComplete={mode === "login" ? "current-password" : "new-password"} className="min-w-0 flex-1 rounded border p-2" /><button type="button" onClick={() => setShowPassword(!showPassword)} className="rounded border px-3">{showPassword ? "Verbergen" : "Anzeigen"}</button></span></label>
+      {mode === "login" && <label className="flex gap-2"><input name="rememberMe" type="checkbox" value="true" /> Angemeldet bleiben</label>}
+      {error && <p role="alert" className="text-destructive">{error}</p>}
+      <button disabled={busy} className="rounded bg-primary px-4 py-2 text-primary-foreground">{busy ? "Bitte warten …" : mode === "login" ? "Anmelden" : "Konto erstellen"}</button>
+    </AuthFields>
+  </form>;
+}

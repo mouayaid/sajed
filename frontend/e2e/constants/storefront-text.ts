@@ -30,6 +30,7 @@ export const storefrontText = {
   },
   header: {
     account: "Mein Konto",
+    signIn: "Anmelden",
     cart: "Warenkorb (0 Artikel)",
     home: "Startseite",
     wordmark: "SAJED – Startseite",
@@ -123,7 +124,7 @@ export const storefrontText = {
     marketLabel: "Shopregion, Sprache und Währung",
     market: ["Deutschland", "Deutsch", "EUR"],
     plannedDiscover: ["Bestseller", "Angebote"],
-    plannedService: ["Kontakt", "Mein Konto", "Versand & Zahlung"],
+    plannedService: ["Kontakt", "Versand & Zahlung"],
     plannedLegal: ["Impressum", "Datenschutz", "AGB", "Widerrufsrecht"],
   },
 

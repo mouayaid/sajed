@@ -68,12 +68,11 @@ test.describe('SAJED header', () => {
     await expect(search.getByRole('button', { name: storefrontText.search.submit })).toBeEnabled();
   });
 
-  test('keeps the account disabled and links to the empty cart', async ({ page }) => {
+  test('links guests to sign-in and the empty cart', async ({ page }) => {
     const header = page.getByRole('banner');
 
-    const account = header.getByRole('button', { name: storefrontText.header.account, exact: true });
-    await expect(account).toBeVisible();
-    await expect(account).toBeDisabled();
+    const account = header.getByRole('link', { name: storefrontText.header.signIn, exact: true });
+    await expect(account).toHaveAttribute('href', '/anmelden');
     const cart = header.getByRole('link', { name: storefrontText.header.cart, exact: true });
     await expect(cart).toBeVisible();
     await expect(cart).toHaveAttribute('href', '/warenkorb');

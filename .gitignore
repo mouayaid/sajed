@@ -86,6 +86,8 @@ yarn-error.log*
 /backend/**/publish/
 /backend/**/.aspnet/https/
 /backend/**/.microsoft/usersecrets/
+/backend/**/.keys/
+/backend/**/dev-mail/
 *.nupkg
 *.snupkg
 
