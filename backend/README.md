@@ -31,3 +31,31 @@ node backend/tests/auth.integration.mjs --chromium
 ```
 
 The first run exercises HTTP authentication and provisioning against PostgreSQL. The second starts the real Next.js proxy and runs only the authentication, header and footer Chromium specs. Both runs start and stop their own loopback API, use a temporary development mailbox and key ring, and clean up their uniquely named accounts. They preserve existing accounts and the database schema.
+
+## Persistent shopping cart
+
+Apply `20261209150000_PersistentShoppingCarts` with `dotnet ef database update --project backend/src/Sajed.Api` from the repository root and `ConnectionStrings__Catalogue` set to the isolated development database. The migration adds `ShoppingCarts`, `ShoppingCartItems` and `ShoppingCartMerges`. The customer ID is the cart key and references Identity. Items are unique by customer and variant, reference existing variants, and require a positive integer quantity. Cart and item timestamps are stored in UTC. Merge receipts belong to the cart and survive clearing its items.
+
+All cart routes require the `Customer` role and derive ownership from the authenticated session. Responses are non-cacheable. Send the token returned by `GET /api/cart` in `X-CSRF-TOKEN` on each mutation and retain the same-origin cookies. Mutation responses return the updated cart. Validation errors use HTTP problem details. Authentication failures return 401 or 403, missing variants or lines return 404, and stock, stale quantity or merge-key conflicts return 409.
+
+| Method and path | Request and result |
+|---|---|
+| `GET /api/cart` | Current items, quantity, subtotal in cents and a CSRF token. A new customer gets an empty cart. |
+| `POST /api/cart/items` | `variantId`, `quantity`. Adds quantity to an existing line or creates one. |
+| `PATCH /api/cart/items/{variantId}` | `quantity`, `expectedQuantity`. Replaces the quantity if it still matches the displayed value. |
+| `DELETE /api/cart/items/{variantId}` | Removes a single variant from the current customer's cart. |
+| `DELETE /api/cart` | Clears the current customer's items. |
+| `POST /api/cart/merge` | A UUID `mergeId` and `items` containing `variantId` and `quantity`. Returns adjustments for capped or unavailable items. |
+
+Mutations lock the cart row inside a PostgreSQL transaction. A merge combines identical variants, preserves separate variants and caps the result at available stock and the safe cent total. The transaction stores the request fingerprint and adjustments with the item changes. Replaying the same UUID and items returns the current cart and original adjustments. Reusing a UUID with different items returns a conflict. An unavailable variant already in the cart stays visible and removable. On ordinary reads, lines with reduced stock, unavailable variants or unrepresentable totals are excluded from the subtotal until corrected or removed. Unit prices come from the current catalogue. The cart does not reserve inventory. The foreign key protects referenced variants from hard deletion. Merge receipts are kept for the life of the cart.
+
+From the repository root, run the focused suites against the same isolated container used by the auth tests:
+
+```powershell
+dotnet build backend/src/Sajed.Api
+node backend/tests/auth.integration.mjs --cart
+node backend/tests/auth.integration.mjs
+node backend/tests/auth.integration.mjs --cart --chromium
+```
+
+The cart integration uses uniquely named temporary accounts and catalogue fixtures for stock and price changes, then removes those records. The Chromium run uses the actual API, Next.js proxy and seeded catalogue. To test `next start`, run the frontend production build first and set `E2E_SERVER=production` for the Chromium command.

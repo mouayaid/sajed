@@ -130,10 +130,9 @@ test('restores only current catalogue merchandise from persisted storage', async
   await expect(lines.first().getByRole('button', { name: /Menge erhöhen/ })).toBeDisabled();
   await expect(page.getByText('Manipuliert')).toHaveCount(0);
   await expect(headerCart(page, 14)).toBeVisible();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sajed.cart')!))).toEqual({
-    version: 1,
-    items: [{ variantId: 'var_0201', quantity: 14 }],
-  });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sajed.cart')!));
+  expect(saved.version).toBe(1);
+  expect(saved.items).toEqual([{ variantId: 'var_0201', quantity: 14 }]);
 });
 
 test('automatically selects a single variant and keeps the cart usable on phone and desktop', async ({ page }) => {

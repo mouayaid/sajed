@@ -40,3 +40,13 @@ export function HeaderActions() {
     </div>
   );
 }
+
+export function CartSyncNotice() {
+  const pathname = usePathname();
+  const { notice, error } = useCart();
+  if (pathname === storefrontRoutes.cart.href || pathname.startsWith(`${storefrontRoutes.products.href}/`)) return null;
+  return <>
+    {notice && <p role="status" className="mx-auto max-w-screen-xl px-4 pb-2 text-sm text-primary">{notice}</p>}
+    {error && <p role="alert" className="mx-auto max-w-screen-xl px-4 pb-2 text-sm text-destructive-text">{error} <Link href={storefrontRoutes.cart.href} className="underline">Zum Warenkorb</Link></p>}
+  </>;
+}

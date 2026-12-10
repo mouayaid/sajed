@@ -213,8 +213,8 @@ namespace Sajed.Api.Migrations
 
                     b.HasIndex("NormalizedEmail")
                         .IsUnique()
-                        .HasFilter("\"NormalizedEmail\" IS NOT NULL")
-                        .HasDatabaseName("EmailIndex");
+                        .HasDatabaseName("EmailIndex")
+                        .HasFilter("\"NormalizedEmail\" IS NOT NULL");
 
                     b.HasIndex("NormalizedUserName")
                         .IsUnique()
@@ -474,6 +474,74 @@ namespace Sajed.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Sajed.Api.Domain.ShoppingCart", b =>
+                {
+                    b.Property<string>("CustomerId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CustomerId");
+
+                    b.ToTable("ShoppingCarts");
+                });
+
+            modelBuilder.Entity("Sajed.Api.Domain.ShoppingCartItem", b =>
+                {
+                    b.Property<string>("CustomerId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("VariantId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CustomerId", "VariantId");
+
+                    b.HasIndex("VariantId");
+
+                    b.ToTable("ShoppingCartItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ShoppingCartItem_Quantity_Positive", "\"Quantity\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Sajed.Api.Domain.ShoppingCartMerge", b =>
+                {
+                    b.Property<string>("CustomerId")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("MergeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AdjustmentsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("CustomerId", "MergeId");
+
+                    b.ToTable("ShoppingCartMerges");
+                });
+
             modelBuilder.Entity("Sajed.Api.Domain.VariantOption", b =>
                 {
                     b.Property<string>("VariantId")
@@ -638,6 +706,39 @@ namespace Sajed.Api.Migrations
                     b.Navigation("Image");
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Sajed.Api.Domain.ShoppingCart", b =>
+                {
+                    b.HasOne("Sajed.Api.Domain.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("Sajed.Api.Domain.ShoppingCart", "CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Sajed.Api.Domain.ShoppingCartItem", b =>
+                {
+                    b.HasOne("Sajed.Api.Domain.ShoppingCart", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Sajed.Api.Domain.ProductVariant", null)
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Sajed.Api.Domain.ShoppingCartMerge", b =>
+                {
+                    b.HasOne("Sajed.Api.Domain.ShoppingCart", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Sajed.Api.Domain.VariantOption", b =>

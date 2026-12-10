@@ -20,6 +20,7 @@ export type CartInventory = ReadonlyMap<string, CartMerchandise>;
 export const cartStorageKey = "sajed.cart";
 const storageVersion = 1;
 const maxStorageLength = 32_768;
+const mergeMetadataAllowance = 256;
 const maxInteger = Number.MAX_SAFE_INTEGER;
 
 export function cartTotals(items: readonly CartItem[], inventory: CartInventory) {
@@ -73,7 +74,7 @@ export function writeCart(items: readonly CartItem[]): string {
 }
 
 export function readCartIdentities(raw: string | null): readonly CartItem[] {
-  if (!raw || raw.length > maxStorageLength) return [];
+  if (!raw || raw.length > maxStorageLength + mergeMetadataAllowance) return [];
   let stored: unknown;
   try {
     stored = JSON.parse(raw);
@@ -82,6 +83,8 @@ export function readCartIdentities(raw: string | null): readonly CartItem[] {
   }
   if (typeof stored !== "object" || stored === null || !("version" in stored) || stored.version !== storageVersion ||
     !("items" in stored) || !Array.isArray(stored.items)) return [];
+  if (raw.length > maxStorageLength && (!("mergeId" in stored) || typeof stored.mergeId !== "string" ||
+    JSON.stringify({ version: storageVersion, items: stored.items }).length > maxStorageLength)) return [];
 
   let items: readonly CartItem[] = [];
   for (const item of stored.items) {

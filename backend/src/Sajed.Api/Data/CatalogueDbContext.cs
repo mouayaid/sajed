@@ -15,6 +15,9 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
     public DbSet<OptionValue> OptionValues => Set<OptionValue>();
     public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
     public DbSet<VariantOption> VariantOptions => Set<VariantOption>();
+    public DbSet<ShoppingCart> ShoppingCarts => Set<ShoppingCart>();
+    public DbSet<ShoppingCartItem> ShoppingCartItems => Set<ShoppingCartItem>();
+    public DbSet<ShoppingCartMerge> ShoppingCartMerges => Set<ShoppingCartMerge>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -23,6 +26,27 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
             .HasIndex(user => user.NormalizedEmail)
             .IsUnique()
             .HasFilter("\"NormalizedEmail\" IS NOT NULL");
+
+        model.Entity<ShoppingCart>(entity =>
+        {
+            entity.HasKey(cart => cart.CustomerId);
+            entity.HasOne<ApplicationUser>().WithOne().HasForeignKey<ShoppingCart>(cart => cart.CustomerId);
+        });
+        model.Entity<ShoppingCartItem>(entity =>
+        {
+            entity.HasKey(item => new { item.CustomerId, item.VariantId });
+            entity.HasOne<ShoppingCart>().WithMany().HasForeignKey(item => item.CustomerId);
+            entity.HasOne<ProductVariant>().WithMany().HasForeignKey(item => item.VariantId).OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable("ShoppingCartItems", table =>
+                table.HasCheckConstraint("CK_ShoppingCartItem_Quantity_Positive", "\"Quantity\" > 0"));
+        });
+        model.Entity<ShoppingCartMerge>(entity =>
+        {
+            entity.HasKey(merge => new { merge.CustomerId, merge.MergeId });
+            entity.HasOne<ShoppingCart>().WithMany().HasForeignKey(merge => merge.CustomerId);
+            entity.Property(merge => merge.RequestHash).HasMaxLength(64);
+            entity.Property(merge => merge.AdjustmentsJson).HasColumnType("jsonb");
+        });
 
         model.Entity<Category>(entity =>
         {
