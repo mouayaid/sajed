@@ -1,7 +1,7 @@
 import { AnnouncementBar } from "@/components/layout/announcement-bar";
 import { Suspense } from "react";
 import { Container } from "@/components/layout/container";
-import { HeaderActions } from "@/components/layout/header-actions";
+import { CartSyncNotice, HeaderActions } from "@/components/layout/header-actions";
 import { HeaderSearch } from "@/components/layout/header-search";
 import { MainNavigation } from "@/components/layout/main-navigation";
 import { MobileMenu } from "@/components/layout/mobile-menu";
@@ -22,6 +22,7 @@ export function Header() {
         </div>
       </Container>
       <MainNavigation />
+      <CartSyncNotice />
     </header>
   );
 }

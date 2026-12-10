@@ -3,20 +3,31 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthFields } from "./auth-fields";
+import { announceAuthChange } from "@/lib/auth-change";
+import { useCart } from "@/components/cart/cart-provider";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
+  const { captureDraftIdentity } = useCart();
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(null);
     const form = new FormData(event.currentTarget);
     const credentials = Object.fromEntries(form);
     const payload = mode === "login" ? { ...credentials, rememberMe: form.has("rememberMe") } : credentials;
     const csrf = await fetch("/api/auth/csrf").then((response) => response.json() as Promise<{ token?: string }>);
+    const draftIdentity = mode === "login" ? captureDraftIdentity() : null;
     const response = await fetch(`/api/auth/${mode}`, { method: "POST", headers: { "content-type": "application/json", ...(csrf.token ? { "X-CSRF-TOKEN": csrf.token } : {}) }, body: JSON.stringify(payload) });
-    if (!response.ok) setError("Die Eingaben konnten nicht verarbeitet werden."); else { window.dispatchEvent(new Event("sajed-auth-changed")); router.push("/"); }
+    if (!response.ok) setError("Die Eingaben konnten nicht verarbeitet werden.");
+    else {
+      if (mode === "login") {
+        const account = await response.json() as { customerId: string; roles: string[] };
+        announceAuthChange({ kind: "login", customerId: account.roles.includes("Customer") ? account.customerId : null }, draftIdentity);
+      }
+      router.push("/");
+    }
     setBusy(false);
   }
   return <form method="post" onSubmit={submit} className="grid gap-4" noValidate>

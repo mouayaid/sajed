@@ -52,6 +52,7 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdent
     });
 });
 builder.Services.AddAuthorization();
+builder.Services.AddScoped<ShoppingCartService>();
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, ".keys")));
 if (builder.Environment.IsDevelopment())

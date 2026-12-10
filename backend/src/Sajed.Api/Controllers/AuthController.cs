@@ -48,7 +48,7 @@ public sealed class AuthController(
         if (user is null) return Unauthorized(new { message = "E-Mail-Adresse oder Passwort ist ungültig." });
         var result = await signIn.PasswordSignInAsync(user, request.Password, request.RememberMe, lockoutOnFailure: true);
         if (!result.Succeeded) return Unauthorized(new { message = "E-Mail-Adresse oder Passwort ist ungültig." });
-        return Ok(new { email = user.Email, roles = await users.GetRolesAsync(user) });
+        return Ok(new { email = user.Email, customerId = user.Id, roles = await users.GetRolesAsync(user) });
     }
 
     [HttpPost("logout")]

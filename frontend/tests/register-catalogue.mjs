@@ -8,6 +8,11 @@ registerHooks({
       return nextResolve("next/dist/compiled/server-only/empty.js", context);
     }
 
+    if (specifier.startsWith("@/")) {
+      const source = new URL(`../src/${specifier.slice(2)}.ts`, import.meta.url);
+      if (existsSync(source)) return nextResolve(source.href, context);
+    }
+
     // Node's type stripping still requires explicit extensions for ESM imports.
     if (context.parentURL?.endsWith(".ts") && specifier.startsWith(".")) {
       const source = new URL(`${specifier}.ts`, context.parentURL);
@@ -17,7 +22,7 @@ registerHooks({
     }
 
     const resolution = nextResolve(specifier, context);
-    return resolution.url === new URL("./catalog.test.ts", import.meta.url).href
+    return resolution.url.endsWith(".test.ts")
       ? { ...resolution, format: "module-typescript" }
       : resolution;
   },

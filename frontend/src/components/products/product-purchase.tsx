@@ -3,7 +3,6 @@
 import { createContext, useContext, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { useCart } from "@/components/cart/cart-provider";
 import { Button } from "@/components/ui/button";
-import { cartQuantityLimit } from "@/lib/cart";
 import { formatNumber } from "@/lib/format";
 import { availableOptionValues, initialProductSelection, resolveProductVariant, selectProductOption } from "@/lib/product-selection";
 import { getProductMerchandise } from "@/lib/product-merchandise";
@@ -61,14 +60,16 @@ const fieldClass = "min-h-11 w-full min-w-0 rounded-lg border border-input bg-ba
 
 export function ProductPurchase() {
   const { product, selection, setSelection, variant } = useProductSelection();
-  const { inventory, items, ready, register, add } = useCart();
+  const { items, ready, remote, error, notice, retry, register, add, maximum } = useCart();
   const id = useId();
   const [quantity, setQuantity] = useState("1");
-  const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState<{ owner: string | null; message: string }>();
+  const owner = remote?.customerId ?? null;
+  const message = ready && feedback?.owner === owner ? feedback.message : "";
   const hasSingleVariant = getActiveVariants(product).length === 1;
   const availability = variant ? getVariantAvailability(variant) : getProductAvailability(product);
   const inCart = items.find((item) => item.variantId === variant?.id)?.quantity ?? 0;
-  const remaining = variant ? cartQuantityLimit(items, inventory, variant.id) - inCart : 0;
+  const remaining = variant ? maximum(variant.id) - inCart : 0;
   const amount = Number(quantity);
   useEffect(() => { register(getProductMerchandise(product)); }, [product, register]);
 
@@ -92,14 +93,14 @@ export function ProductPurchase() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!variant || !quantityValid || !ready) {
-      setMessage(quantityMessage || "Bitte wählen Sie eine Variante.");
+      setFeedback({ owner, message: quantityMessage || "Bitte wählen Sie eine Variante." });
       return;
     }
 
     const count = await add(variant.id, amount);
-    setMessage(count === null
-      ? "Die gewünschte Menge ist nicht mehr verfügbar."
-      : `In den Warenkorb gelegt. ${formatNumber(count)} Artikel im Warenkorb.`);
+    setFeedback({ owner, message: count === null
+      ? "Der Artikel konnte nicht hinzugefügt werden."
+      : `In den Warenkorb gelegt. ${formatNumber(count)} Artikel im Warenkorb.` });
     if (count !== null) setQuantity("1");
   }
 
@@ -127,7 +128,7 @@ export function ProductPurchase() {
                     onChange={(event) => {
                       setSelection(selectProductOption(product, selection, option.id, event.target.value));
                       setQuantity("1");
-                      setMessage("");
+                      setFeedback(undefined);
                     }}
                   >
                     <option value="">Bitte wählen</option>
@@ -176,6 +177,8 @@ export function ProductPurchase() {
         <p role="status" aria-atomic="true" className="min-h-5 text-sm font-medium text-primary">{message}</p>
         <noscript><p className="text-sm text-muted-foreground">Für die Auswahl und den Warenkorb ist JavaScript erforderlich.</p></noscript>
       </form>
+      {error && <div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm text-destructive-text">{error}</p><Button type="button" variant="outline" onClick={() => void retry()}>Erneut versuchen</Button></div>}
+      {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
     </section>
   );
 }

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { cartChecks } from './cart.integration.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const api = join(root, 'backend/src/Sajed.Api/bin/Debug/net10.0/Sajed.Api.dll');
@@ -14,10 +15,11 @@ const frontend = join(root, 'frontend');
 const container = process.env.SAJED_AUTH_TEST_CONTAINER ?? 'sajed-task17-postgres-1';
 const fixtureId = randomUUID();
 const email = role => `auth-test-${fixtureId}-${role}@example.test`;
-const fixtures = ['admin', 'confirmed', 'unconfirmed', 'browser'].map(email);
+const fixtures = ['admin', 'confirmed', 'unconfirmed', 'browser', 'cart-a', 'cart-b'].map(email);
 const password = 'Auth-regression-Initial-42!';
 const replacement = 'Auth-regression-Replacement-57!';
 const browserOnly = process.argv.includes('--chromium');
+const cartOnly = process.argv.includes('--cart');
 
 function docker(args, input) {
   const result = spawnSync('docker', args, { encoding: 'utf8', input });
@@ -230,15 +232,19 @@ async function main() {
     ownsFixtures = true;
     if (browserOnly) {
       await server.start();
+      const specs = cartOnly ? ['shopping.spec.ts', 'persistent-cart.spec.ts'] : ['auth.spec.ts', 'header.spec.ts', 'footer.spec.ts'];
       const browserRun = run(process.execPath, [join(frontend, 'node_modules/@playwright/test/cli.js'), 'test',
-        '--project=chromium', '--workers=1', '--retries=0', '--reporter=list', 'auth.spec.ts', 'header.spec.ts', 'footer.spec.ts'], {
+        '--project=chromium', '--workers=1', '--retries=0', '--reporter=list', ...specs], {
         cwd: frontend, stdio: 'inherit', env: {
           ...process.env, E2E_PORT: process.env.E2E_PORT ?? String(await freePort()),
           SAJED_API_URL: origin, SAJED_CATALOGUE_API_URL: `${origin}/api/catalogue`,
           SAJED_AUTH_TEST_EMAIL: email('browser'), SAJED_AUTH_TEST_MAIL_DIR: mailDir,
+          SAJED_CART_TEST_EMAIL: email('cart-a'), SAJED_CART_TEST_OTHER_EMAIL: email('cart-b'),
         },
       });
       assert.equal(await browserRun.done, 0, 'Focused Chromium checks failed');
+    } else if (cartOnly) {
+      await cartChecks({ Client, email, mailDir, origin, readToken, server, sql, fixtureId });
     } else {
       await backendChecks(server, origin, mailDir);
     }

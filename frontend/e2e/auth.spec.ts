@@ -64,7 +64,7 @@ test.describe('authentication forms without JavaScript', () => {
   }
 });
 
-test('completes the live login lifecycle through Next.js and preserves the guest cart', async ({ page, browser }) => {
+test('completes the live login lifecycle through Next.js and preserves the merged cart', async ({ page, browser }) => {
   test.skip(!fixtureEmail || !mailDir, 'Run with node backend/tests/auth.integration.mjs --chromium for a live API and test mailbox');
   if (!fixtureEmail || !mailDir) return;
   const address = fixtureEmail;
@@ -136,7 +136,7 @@ test('completes the live login lifecycle through Next.js and preserves the guest
     }
   });
 
-  await test.step('sign out from the header and retain the cart', async () => {
+  await test.step('sign out from the header and start an empty guest cart', async () => {
     expect((await page.request.post('/api/auth/logout')).status()).toBe(400);
     expect((await page.request.get('/api/auth/me')).status()).toBe(200);
     const logout = page.waitForResponse(response => new URL(response.url()).pathname === '/api/auth/logout');
@@ -144,10 +144,9 @@ test('completes the live login lifecycle through Next.js and preserves the guest
     expect((await logout).status()).toBe(204);
     await expect(header.getByRole('link', { name: 'Anmelden', exact: true })).toBeVisible();
     expect((await page.request.get('/api/auth/me')).status()).toBe(401);
-    await cart.click();
+    await header.getByRole('link', { name: 'Warenkorb (0 Artikel)', exact: true }).click();
     await expect(page).toHaveURL('/warenkorb');
-    await expect(page.getByRole('list', { name: 'Artikel im Warenkorb' }).getByRole('listitem')).toHaveCount(1);
-    await expect(cart).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ihr Warenkorb ist leer' })).toBeVisible();
   });
 
   await test.step('reset the password and create a non-remembered session', async () => {
