@@ -5,30 +5,44 @@ import { useRouter } from "next/navigation";
 import { AuthFields } from "./auth-fields";
 import { announceAuthChange } from "@/lib/auth-change";
 import { useCart } from "@/components/cart/cart-provider";
+import type { AccountProfile } from "@/components/cart/cart-store";
+import { loginDestination } from "@/lib/checkout";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
-  const { captureDraftIdentity } = useCart();
+  const { captureDraftIdentity, beginAuthOperation } = useCart();
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(null);
     const form = new FormData(event.currentTarget);
     const credentials = Object.fromEntries(form);
     const payload = mode === "login" ? { ...credentials, rememberMe: form.has("rememberMe") } : credentials;
-    const csrf = await fetch("/api/auth/csrf").then((response) => response.json() as Promise<{ token?: string }>);
-    const draftIdentity = mode === "login" ? captureDraftIdentity() : null;
-    const response = await fetch(`/api/auth/${mode}`, { method: "POST", headers: { "content-type": "application/json", ...(csrf.token ? { "X-CSRF-TOKEN": csrf.token } : {}) }, body: JSON.stringify(payload) });
-    if (!response.ok) setError("Die Eingaben konnten nicht verarbeitet werden.");
-    else {
-      if (mode === "login") {
-        const account = await response.json() as { customerId: string; roles: string[] };
-        announceAuthChange({ kind: "login", customerId: account.roles.includes("Customer") ? account.customerId : null }, draftIdentity);
+    let loginSent = false;
+    try {
+      const csrf = await fetch("/api/auth/csrf").then((response) => response.json() as Promise<{ token?: string }>);
+      const isCurrentLogin = mode === "login" ? beginAuthOperation() : undefined;
+      const draftIdentity = mode === "login" ? captureDraftIdentity() : null;
+      loginSent = mode === "login";
+      const response = await fetch(`/api/auth/${mode}`, { method: "POST", headers: { "content-type": "application/json", ...(csrf.token ? { "X-CSRF-TOKEN": csrf.token } : {}) }, body: JSON.stringify(payload) });
+      if (!response.ok) {
+        loginSent &&= response.status >= 500;
+        throw new Error("Authentication request failed");
       }
-      router.push("/");
+      if (mode === "login") {
+        const account = await response.json() as AccountProfile;
+        const current = isCurrentLogin?.();
+        announceAuthChange({ kind: "login", customerId: account.roles.includes("Customer") ? account.customerId : null }, draftIdentity);
+        if (!current) return;
+      }
+      router.push(mode === "login" ? loginDestination(new URLSearchParams(window.location.search).get("weiter")) : "/");
+    } catch {
+      if (loginSent) announceAuthChange({ kind: "login", customerId: null }, null);
+      setError("Die Eingaben konnten nicht verarbeitet werden.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
   return <form method="post" onSubmit={submit} className="grid gap-4" noValidate>
     <AuthFields>

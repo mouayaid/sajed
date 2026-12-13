@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { collectPublicPageErrors } from './browser-errors';
 import { storefrontText } from './constants/storefront-text';
 
 const { availability, brandName, catalogue, categories, categoryBrowsing, header, menu, products, sections, footer } = storefrontText;
@@ -34,11 +35,7 @@ test('shows the German category overview and opens a card by its slug', async ({
 });
 
 test('browses from the homepage and shows only ordered products assigned to each category', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error' || (message.type() === 'warning' && /hydrat/i.test(message.text()))) errors.push(message.text());
-  });
+  const errors = collectPublicPageErrors(page);
 
   await page.goto('/');
   await page.getByRole('region', { name: sections.categories }).getByRole('link', { name: categories[0], exact: true }).click();

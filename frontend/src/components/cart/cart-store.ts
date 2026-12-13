@@ -13,7 +13,7 @@ export type CartLine = Omit<CartMerchandise, "slug" | "priceCents"> & CartItem &
 };
 
 type Adjustment = { variantId: string; requestedQuantity: number; addedQuantity: number; reason: "limited" | "unavailable" };
-type RemoteCart = {
+export type RemoteCart = {
   customerId: string;
   items: readonly CartLine[];
   quantity: number;
@@ -22,7 +22,7 @@ type RemoteCart = {
   csrfToken: string | null;
 };
 type PendingMerge = { customerId: string; mergeId: string; items: readonly CartItem[] };
-type CartSnapshot = {
+type CartState = {
   mode: "loading" | "guest" | "customer" | "error";
   items: readonly CartItem[];
   remote: RemoteCart | null;
@@ -31,9 +31,22 @@ type CartSnapshot = {
   error?: string;
   notice?: string;
 };
+export type AccountProfile = { customerId: string; email: string; roles: string[] };
+type Session = { generation: number } & (
+  | { kind: "unknown"; failed: boolean }
+  | { kind: "guest" }
+  | { kind: "authenticated"; account: AccountProfile }
+);
+type CartSnapshot = CartState & { session: Session; checkingSession: boolean };
 
-export const serverCart: CartSnapshot = { mode: "loading", items: [], remote: null, ready: false, persistent: true };
+export const serverCart: CartSnapshot = {
+  mode: "loading", items: [], remote: null, ready: false, persistent: true,
+  session: { kind: "unknown", failed: false, generation: 0 },
+  checkingSession: false,
+};
+export const sessionError = "Die Anmeldung konnte momentan nicht geprüft werden.";
 const cartError = "Der Kundenwarenkorb ist momentan nicht erreichbar. Bitte versuchen Sie es erneut.";
+const restrictedCart = "Dieses Konto hat keinen Kundenwarenkorb.";
 const mergeError = "Der Gastwarenkorb wurde für einen neuen Versuch gespeichert. Die Zusammenführung konnte nicht bestätigt werden.";
 const archiveKey = (customerId: string) => `${cartStorageKey}.pending.${customerId}`;
 
@@ -94,11 +107,81 @@ export function createCartStore() {
   let guestStorageAvailable = true;
   let completeCatalogue = false;
   let revision = 0;
+  let authOperationVersion = 0;
+  let session = serverCart.session;
+  let profileRequest: { controller: AbortController; done: Promise<void> } | undefined;
   let queue: Promise<unknown> = Promise.resolve();
 
-  function publish(next: CartSnapshot) {
-    snapshot = next;
+  function publish(next: CartState) {
+    snapshot = { ...next, session, checkingSession: profileRequest !== undefined };
     listeners.forEach(listener => listener());
+  }
+
+  function confirmSession(account: AccountProfile | null) {
+    const previous = session.kind === "authenticated" ? session.account : null;
+    const sameAccount = Boolean(account && previous && account.customerId === previous.customerId &&
+      account.roles.length === previous.roles.length && account.roles.every(role => previous.roles.includes(role)));
+    if ((sameAccount && account?.email === previous?.email) || (!account && session.kind === "guest")) return;
+    if (!sameAccount && session.kind !== "unknown") authOperationVersion++;
+    const generation = session.generation + (sameAccount ? 0 : 1);
+    session = account ? { kind: "authenticated", account, generation } : { kind: "guest", generation };
+    publish(sameAccount ? snapshot : serverCart);
+  }
+
+  function resolveSession(restart: boolean) {
+    if (!restart && profileRequest) return profileRequest.done;
+    profileRequest?.controller.abort();
+    const controller = new AbortController();
+    const done = (async () => {
+      try {
+        const response = await fetch("/api/auth/me", {
+          cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]),
+        });
+        if (response.status === 401) {
+          if (!controller.signal.aborted) confirmSession(null);
+          return;
+        }
+        if (!response.ok) throw new Error("Session check failed");
+        const account = await response.json() as AccountProfile;
+        if (!account?.customerId || typeof account.email !== "string" || !Array.isArray(account.roles)) {
+          throw new Error("Invalid account profile");
+        }
+        if (!controller.signal.aborted) confirmSession(account);
+      } catch {
+        if (!controller.signal.aborted && session.kind === "unknown") {
+          session = { ...session, failed: true };
+          publish(snapshot);
+        }
+      } finally {
+        if (profileRequest?.controller === controller) {
+          profileRequest = undefined;
+          publish(snapshot);
+        }
+      }
+    })();
+    profileRequest = { controller, done };
+    return done;
+  }
+
+  function expireSession(generation: number) {
+    if (session.generation !== generation || session.kind !== "authenticated") return;
+    profileRequest?.controller.abort();
+    profileRequest = undefined;
+    const version = ++revision;
+    confirmSession(null);
+    void withLock(async () => {
+      if (version !== revision) return;
+      archiveActiveDraft();
+      restoreGuest();
+    });
+  }
+
+  function cartFailure(status: number, generation: number) {
+    if (status === 401) {
+      expireSession(generation);
+      return;
+    }
+    publish({ ...serverCart, mode: "error", error: status === 403 ? restrictedCart : cartError });
   }
 
   function read(key: string) {
@@ -196,35 +279,57 @@ export function createCartStore() {
     publish({ mode: "customer", items: remote.items, remote, ready: true, persistent: true, error, notice });
   }
 
-  async function sync(change?: LocalAuthChange) {
-    const version = ++revision;
-    const previousNotice = change ? undefined : snapshot.notice;
-    publish(serverCart);
-    await withLock(async () => {
-      try {
-        if (change?.draftIdentity) {
-          const current = read(cartStorageKey);
-          // Recheck the generation under the lock, even when this refresh has been superseded.
-          if (current !== null && draftIdentity(current) === change.draftIdentity) {
-            if (change.kind === "login" && change.customerId) bindGuestDraft(change.customerId, current);
-            else archiveActiveDraft();
-          }
-        }
+  function recordDraftChange(change: LocalAuthChange) {
+    const expectedDraft = change.draftIdentity;
+    if (!expectedDraft) return;
+    // Record receipt ownership in notification order, even if the cart refresh is superseded.
+    return withLock(async () => {
+      const current = read(cartStorageKey);
+      if (current === null || draftIdentity(current) !== expectedDraft) return;
+      if (change.kind === "login" && change.customerId) bindGuestDraft(change.customerId, current);
+      else archiveActiveDraft();
+    });
+  }
 
-        if (version !== revision) return;
-        const result = await cartRequest();
-        if (version !== revision) return;
-        if (result.status === 401) {
+  async function sync(change?: LocalAuthChange, restartSession = false) {
+    const version = ++revision;
+    // Auth notifications invalidate older mutations without changing the confirmed checkout owner.
+    if (restartSession) authOperationVersion++;
+    const previousNotice = change ? undefined : snapshot.notice;
+    const verified = resolveSession(restartSession);
+    publish(serverCart);
+    try {
+      await Promise.all([verified, change && recordDraftChange(change)]);
+      if (version !== revision) return;
+      const generation = session.generation;
+      await withLock(async () => {
+        if (version !== revision || generation !== session.generation) return;
+        if (session.kind === "unknown") {
+          publish({ ...serverCart, mode: "error", error: sessionError });
+          return;
+        }
+        if (session.kind === "guest") {
           archiveActiveDraft();
           restoreGuest();
           return;
         }
+        const { account } = session;
+        if (!account.roles.includes("Customer")) {
+          cartFailure(403, generation);
+          return;
+        }
+        const result = await cartRequest();
+        if (version !== revision) return;
         if (!result.ok) {
-          publish({ ...serverCart, mode: "error", error: result.status === 403 ? "Dieses Konto hat keinen Kundenwarenkorb." : cartError });
+          cartFailure(result.status, generation);
           return;
         }
         let remote = await result.json() as RemoteCart;
         if (version !== revision) return;
+        if (remote.customerId !== account.customerId) {
+          cartFailure(0, generation);
+          return;
+        }
         const csrf = remote.csrfToken;
         const draft = decodeMerge(read(cartStorageKey));
         const pending = archived(remote.customerId);
@@ -234,6 +339,10 @@ export function createCartStore() {
         for (const entry of pending) {
           try {
             const response = await cartRequest("/merge", "POST", csrf ?? undefined, { mergeId: entry.mergeId, items: entry.items });
+            if (response.status === 401 && version === revision) {
+              expireSession(generation);
+              return;
+            }
             if (!response.ok) throw new Error("Merge was rejected");
             const updated = await response.json() as RemoteCart;
             if (updated.customerId !== entry.customerId) throw new Error("Cart owner changed");
@@ -248,16 +357,16 @@ export function createCartStore() {
           }
         }
         setRemote(remote, undefined, merged ? adjustmentNotice(adjustments) : previousNotice);
-      } catch {
-        if (version === revision) publish({ ...serverCart, mode: "error", error: cartError });
-      }
-    });
+      });
+    } catch {
+      if (version === revision) publish({ ...serverCart, mode: "error", error: cartError });
+    }
   }
 
-  function authChanged(event: Event) { void sync((event as CustomEvent<LocalAuthChange>).detail); }
+  function authChanged(event: Event) { void sync((event as CustomEvent<LocalAuthChange>).detail, true); }
   function onStorage(event: StorageEvent) {
     // Other tabs resolve the current session and can retry drafts already bound to it.
-    if (event.key === authChangeStorageKey) void sync();
+    if (event.key === authChangeStorageKey) void sync(undefined, true);
     else if ((event.key === cartStorageKey || event.key === null) && snapshot.mode === "guest") {
       void withLock(async () => { if (snapshot.mode === "guest") restoreGuest(); });
     }
@@ -280,6 +389,9 @@ export function createCartStore() {
       listeners.delete(listener);
       if (listeners.size) return;
       ++revision;
+      authOperationVersion++;
+      profileRequest?.controller.abort();
+      profileRequest = undefined;
       window.removeEventListener(authChangeEvent, authChanged);
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("pageshow", onPageShow);
@@ -312,12 +424,12 @@ export function createCartStore() {
       }
       const current = snapshot.remote;
       if (!current?.csrfToken) return null;
+      const generation = session.generation;
       try {
         const response = await cartRequest(path, method, current.csrfToken, body);
         if (revision !== version) return null;
         if (response.status === 401 || response.status === 403) {
-          ++revision;
-          publish({ ...serverCart, mode: "error", error: "Ihre Sitzung hat sich geändert. Bitte laden Sie den Warenkorb erneut." });
+          cartFailure(response.status, generation);
           return null;
         }
         if (!response.ok) {
@@ -326,6 +438,11 @@ export function createCartStore() {
           const message = problem?.detail ?? cartError;
           if (response.status === 400 || response.status === 404 || response.status === 409) {
             const refreshed = await cartRequest();
+            if (version !== revision) return null;
+            if (refreshed.status === 401 || refreshed.status === 403) {
+              cartFailure(refreshed.status, generation);
+              return null;
+            }
             const cart = refreshed.ok ? await refreshed.json() as RemoteCart : null;
             if (revision !== version) return null;
             if (cart?.customerId === current.customerId) setRemote(cart, message);
@@ -360,7 +477,14 @@ export function createCartStore() {
   }
 
   return {
-    subscribe, getSnapshot: () => snapshot, inventory: guestCatalogue, register, maximum, retry: () => sync(),
+    subscribe, getSnapshot: () => snapshot, inventory: guestCatalogue, register, maximum, retry: () => sync(), expireSession,
+    beginAuthOperation() {
+      const version = ++authOperationVersion;
+      return () => version === authOperationVersion;
+    },
+    checkoutUnauthorized(cart: RemoteCart, generation: number) {
+      if (snapshot.remote === cart) expireSession(generation);
+    },
     captureDraftIdentity: () => draftIdentity(read(cartStorageKey)),
     add: (variantId: string, quantity: number) => update(
       items => addCartItem(items, guestCatalogue, variantId, quantity), "/items", "POST", { variantId, quantity }),

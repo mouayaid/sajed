@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { cartChecks } from './cart.integration.mjs';
+import { checkoutChecks } from './checkout.integration.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const api = join(root, 'backend/src/Sajed.Api/bin/Debug/net10.0/Sajed.Api.dll');
@@ -15,11 +16,13 @@ const frontend = join(root, 'frontend');
 const container = process.env.SAJED_AUTH_TEST_CONTAINER ?? 'sajed-task17-postgres-1';
 const fixtureId = randomUUID();
 const email = role => `auth-test-${fixtureId}-${role}@example.test`;
-const fixtures = ['admin', 'confirmed', 'unconfirmed', 'browser', 'cart-a', 'cart-b'].map(email);
+const fixtures = ['admin', 'confirmed', 'unconfirmed', 'browser', 'cart-a', 'cart-b', 'checkout-a', 'checkout-b'].map(email);
 const password = 'Auth-regression-Initial-42!';
 const replacement = 'Auth-regression-Replacement-57!';
 const browserOnly = process.argv.includes('--chromium');
 const cartOnly = process.argv.includes('--cart');
+const checkoutOnly = process.argv.includes('--checkout');
+const allChromium = browserOnly && process.argv.includes('--all');
 
 function docker(args, input) {
   const result = spawnSync('docker', args, { encoding: 'utf8', input });
@@ -79,6 +82,10 @@ class Client {
     }
     const body = await response.text();
     assert.equal(response.status, status, `${method} /api/${route}`);
+    if (route === 'auth/me' || route === 'checkout' || route === 'checkout/validate') {
+      const cache = response.headers.get('cache-control')?.split(',').map(value => value.trim());
+      assert.ok(cache?.includes('private') && cache.includes('no-store'), `${method} /api/${route} (${status}) must be private and no-store`);
+    }
     return { cookies, body: body ? JSON.parse(body) : null };
   }
 
@@ -230,19 +237,26 @@ async function main() {
   try {
     assert.equal(sql(`SELECT count(*) FROM "AspNetUsers" WHERE "Email" IN (${fixtures.map(value => `'${value}'`).join(', ')});`), '0');
     ownsFixtures = true;
-    if (browserOnly) {
-      await server.start();
-      const specs = cartOnly ? ['shopping.spec.ts', 'persistent-cart.spec.ts'] : ['auth.spec.ts', 'header.spec.ts', 'footer.spec.ts'];
+    const context = { Client, email, mailDir, origin, readToken, server, sql, fixtureId, password };
+    async function runBrowser(specs) {
       const browserRun = run(process.execPath, [join(frontend, 'node_modules/@playwright/test/cli.js'), 'test',
-        '--project=chromium', '--workers=1', '--retries=0', '--reporter=list', ...specs], {
+        '--project=chromium', allChromium ? '--workers=2' : '--workers=1', '--retries=0', '--reporter=list', ...specs], {
         cwd: frontend, stdio: 'inherit', env: {
           ...process.env, E2E_PORT: process.env.E2E_PORT ?? String(await freePort()),
           SAJED_API_URL: origin, SAJED_CATALOGUE_API_URL: `${origin}/api/catalogue`,
           SAJED_AUTH_TEST_EMAIL: email('browser'), SAJED_AUTH_TEST_MAIL_DIR: mailDir,
           SAJED_CART_TEST_EMAIL: email('cart-a'), SAJED_CART_TEST_OTHER_EMAIL: email('cart-b'),
+          SAJED_CHECKOUT_TEST_EMAIL: email('checkout-a'), SAJED_CHECKOUT_TEST_OTHER_EMAIL: email('checkout-b'),
+          SAJED_CHECKOUT_TEST_PASSWORD: password,
         },
       });
       assert.equal(await browserRun.done, 0, 'Focused Chromium checks failed');
+    }
+    if (checkoutOnly || allChromium) {
+      await checkoutChecks(context, browserOnly ? () => runBrowser(allChromium ? [] : ['checkout.spec.ts']) : undefined);
+    } else if (browserOnly) {
+      await server.start();
+      await runBrowser(cartOnly ? ['shopping.spec.ts', 'persistent-cart.spec.ts'] : ['auth.spec.ts', 'header.spec.ts', 'footer.spec.ts']);
     } else if (cartOnly) {
       await cartChecks({ Client, email, mailDir, origin, readToken, server, sql, fixtureId });
     } else {

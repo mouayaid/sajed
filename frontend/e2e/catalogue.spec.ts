@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { collectPublicPageErrors } from './browser-errors';
 import { storefrontText } from './constants/storefront-text';
 
 const { catalogue, header, menu, footer, products, availability } = storefrontText;
@@ -140,13 +141,7 @@ test('opens the catalogue from the mobile drawer and closes the menu after navig
 });
 
 test('shows variant prices, stock and image placeholders without unexpected browser errors', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error' || (message.type() === 'warning' && /hydrat/i.test(message.text()))) {
-      errors.push(message.text());
-    }
-  });
+  const errors = collectPublicPageErrors(page);
 
   await page.goto(path);
   const { cards, pagination } = catalogueControls(page);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+import { setImmediate as flushTasks } from "node:timers/promises";
 import { createCartStore } from "../src/components/cart/cart-store";
 import { announceAuthChange, authChangeStorageKey } from "../src/lib/auth-change";
 import { cartStorageKey } from "../src/lib/cart";
@@ -28,6 +29,7 @@ function browser(t: TestContext, {
   const storage = new Map<string, string>();
   if (startsWithDraft) storage.set(cartStorageKey, JSON.stringify({ version: 1, ...draft }));
   const calls: { customerId: string; draft: typeof draft }[] = [];
+  const cartReads: (string | null)[] = [];
   const receipts = new Map<string, Set<string>>();
   const quantities = new Map<string, number>();
   let owner: string | null = null;
@@ -52,11 +54,18 @@ function browser(t: TestContext, {
     return { key, descriptor };
   });
   t.mock.method(globalThis, "fetch", async (path: string, options: RequestInit) => {
+    if (path === "/api/auth/me") {
+      const customerId = firstGet ? "A" : owner;
+      return customerId
+        ? Response.json({ customerId, email: `${customerId}@example.test`, roles: ["Customer"] })
+        : new Response(null, { status: 401 });
+    }
     if (path === "/api/cart" && firstGet) {
       const get = firstGet;
       firstGet = undefined;
       return get();
     }
+    if (path === "/api/cart") cartReads.push(owner);
     if (!owner) return new Response(null, { status: 401 });
     if (path === "/api/cart/merge") {
       assert.equal(new Headers(options.headers).get("x-csrf-token"), `csrf-${owner}`);
@@ -113,7 +122,29 @@ function browser(t: TestContext, {
       else Reflect.deleteProperty(globalThis, key);
     }
   });
-  return { ...primary, openTab, storage, calls, settled: () => queue };
+  return {
+    ...primary, openTab, storage, calls, cartReads,
+    async settled() {
+      let current;
+      do {
+        // Let the mocked profile fetch and its JSON body enqueue their cart work.
+        await flushTasks();
+        current = queue;
+        await current;
+        await flushTasks();
+      } while (current !== queue);
+    },
+    async holdCartLock() {
+      const acquired = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      queue = queue.then(async () => {
+        acquired.resolve();
+        await release.promise;
+      });
+      await acquired.promise;
+      return release.resolve;
+    },
+  };
 }
 
 for (const oldResponse of ["guest", "customer"] as const) {
@@ -260,4 +291,46 @@ test("a late merge acknowledgment clears only its own draft when tabs have indep
   assert.deepEqual(session.store.getSnapshot().items, [{ variantId: newVariant.variantId, quantity: 1 }]);
   assert.deepEqual(session.publishedOwners, []);
   assert.deepEqual(session.calls, [{ customerId: "A", draft }]);
+});
+
+test("only the latest confirmed owner reads or merges when authentication changes while waiting for the cart lock", async t => {
+  const session = browser(t);
+  await session.settled();
+  const release = await session.holdCartLock();
+  try {
+    session.switchAccount("A", null);
+    await flushTasks();
+    assert.equal(session.store.getSnapshot().checkingSession, false);
+    assert.equal(session.store.getSnapshot().session.kind, "authenticated");
+    assert.deepEqual(session.cartReads, []);
+
+    session.switchAccount("B");
+    await flushTasks();
+    const confirmed = session.store.getSnapshot().session;
+    assert.equal(confirmed.kind === "authenticated" && confirmed.account.customerId, "B");
+    assert.deepEqual(session.cartReads, []);
+  } finally {
+    release();
+  }
+  await session.settled();
+  assert.deepEqual(session.cartReads, ["B"]);
+  assert.deepEqual(session.calls, [{ customerId: "B", draft }]);
+  assert.equal(session.store.getSnapshot().remote?.customerId, "B");
+  assert.equal(session.storage.has(cartStorageKey), false);
+});
+
+test("same-customer authentication supersedes pending auth operations without changing checkout ownership", async t => {
+  const session = browser(t);
+  const login = session.switchAccount("A");
+  await session.settled();
+  const confirmedGeneration = session.store.getSnapshot().session.generation;
+  const isCurrent = session.store.beginAuthOperation();
+
+  await session.store.retry();
+  assert.equal(isCurrent(), true);
+  session.notifyAuth(login);
+  assert.equal(isCurrent(), false);
+  await session.settled();
+  assert.equal(session.store.getSnapshot().session.generation, confirmedGeneration);
+  assert.equal(session.store.getSnapshot().remote?.customerId, "A");
 });

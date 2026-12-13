@@ -30,7 +30,7 @@ node backend/tests/auth.integration.mjs
 node backend/tests/auth.integration.mjs --chromium
 ```
 
-The first run exercises HTTP authentication and provisioning against PostgreSQL. The second starts the real Next.js proxy and runs only the authentication, header and footer Chromium specs. Both runs start and stop their own loopback API, use a temporary development mailbox and key ring, and clean up their uniquely named accounts. They preserve existing accounts and the database schema.
+The first run exercises HTTP authentication and provisioning against PostgreSQL. The second starts the real Next.js proxy and runs the authentication, header and footer Chromium specs. Both runs start and stop their own loopback API, use a temporary development mailbox and key ring, and clean up their uniquely named accounts. They preserve existing accounts and the database schema. Direct `/api/auth/me` responses carry `Cache-Control: private, no-store`, including authorization failures.
 
 ## Persistent shopping cart
 
@@ -59,3 +59,23 @@ node backend/tests/auth.integration.mjs --cart --chromium
 ```
 
 The cart integration uses uniquely named temporary accounts and catalogue fixtures for stock and price changes, then removes those records. The Chromium run uses the actual API, Next.js proxy and seeded catalogue. To test `next start`, run the frontend production build first and set `E2E_SERVER=production` for the Chromium command.
+
+## Checkout foundation
+
+`GET /api/checkout` returns the signed-in customer's email, current cart and structured cart issues. `POST /api/checkout/validate` accepts `email`, `delivery`, and an optional `billing` address. Both require `Customer` authorization. Checkout sends `Cache-Control: private, no-store` on success and on authorization, antiforgery, and validation failures. The POST requires the cart or auth antiforgery token in `X-CSRF-TOKEN` with the corresponding cookies.
+
+Addresses accept `firstName`, `lastName`, `street`, `houseNumber`, optional `addressLine2`, `postalCode`, `city`, and `country`. The API requires a valid email, enforces field length limits and accepts only `DE` with a five-digit German postal code. Invalid fields return HTTP 400 with `code: invalid_details` and field-keyed `errors`, such as `delivery.postalCode`.
+
+The validation response uses the current customer cart and current catalogue prices. HTTP 409 returns that same snapshot with `issues` for an empty cart or lines with unavailable products, inactive variants, insufficient stock, or unrepresentable prices. The endpoint leaves cart quantities and inventory intact. Address input is validated in memory. No order, shipping charge, or payment is created.
+
+```powershell
+dotnet build backend/src/Sajed.Api
+node backend/tests/auth.integration.mjs --checkout
+# Build frontend first for the production Chromium run.
+$env:E2E_SERVER = 'production'
+node backend/tests/auth.integration.mjs --checkout --chromium
+# Run all Chromium specs with checkout, cart, and auth fixtures.
+node backend/tests/auth.integration.mjs --chromium --all
+```
+
+The runner uses the isolated `sajed-task17-postgres-1` container by default. Set `SAJED_AUTH_TEST_CONTAINER` to use a different isolated instance with the schema and seed already applied. The runner removes its temporary fixtures.
