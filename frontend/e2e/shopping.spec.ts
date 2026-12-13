@@ -53,7 +53,7 @@ test('combines repeated adds, keeps sizes separate, and manages a persistent car
   await expect(long).toContainText('39,80\u00a0€');
   const summary = page.getByRole('region', { name: 'Zusammenfassung' });
   await expect(summary).toContainText('99,50\u00a0€');
-  await expect(summary.getByRole('button', { name: 'Zur Kasse' })).toBeDisabled();
+  await expect(summary.getByRole('link', { name: 'Zur Kasse' })).toHaveAttribute('href', '/kasse');
 
   await page.reload();
   await expect(headerCart(page, 5)).toBeVisible();

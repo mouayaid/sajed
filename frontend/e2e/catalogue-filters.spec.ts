@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { collectPublicPageErrors } from './browser-errors';
 import { storefrontText } from './constants/storefront-text';
 
 const { filters, catalogue, categories, categoryBrowsing, availability } = storefrontText;
@@ -462,11 +463,7 @@ test('reserves the Next.js cache key without reducing the tracking budget', desk
 
 for (const [path, total] of [[products, catalogue.total], [gifts, '6 Produkte']] as const) {
   test(`rejects prototype-shaped query names and keeps navigation usable on ${path}`, desktop, async ({ page, request }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
-    });
+    const errors = collectPublicPageErrors(page);
     const tags = Array.from({ length: 33 }, (_, index) => `tag=${index}`);
     const reserved = 'constructor=a&%63onstructor=b&__proto__=a&%5F_proto__=b&prototype=c&toString=d&valueOf=e&hasOwnProperty=f';
     const kept = tags.slice(0, 32).join('&');
@@ -533,11 +530,7 @@ for (const [path, total] of [[products, catalogue.total], [gifts, '6 Produkte']]
 
 test('opens the mobile filter drawer, applies and resets filters without browser errors', async ({ page, isMobile }) => {
   if (!isMobile) await page.setViewportSize({ width: 390, height: 844 });
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error' || (message.type() === 'warning' && /hydrat/i.test(message.text()))) errors.push(message.text());
-  });
+  const errors = collectPublicPageErrors(page);
   await page.goto(products);
   const { results, sidebar, sort, count } = controls(page);
   const trigger = results.getByRole('button', { name: /^Filter(?:\s|$)/ });

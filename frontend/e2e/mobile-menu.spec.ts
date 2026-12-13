@@ -39,16 +39,20 @@ test('opens an accessible drawer and closes it with the close button', async ({ 
 test('keeps keyboard focus in the drawer and restores it after Escape', async ({ page, isMobile, browserName }) => {
   test.skip(isMobile, 'Keyboard focus traversal is exercised in desktop browser contexts.');
   const { trigger, dialog, close } = drawerControls(page);
+  const search = dialog.getByRole('searchbox', { name: 'Produkte suchen' });
+  const searchSubmit = dialog.getByRole('button', { name: 'Suchen', exact: true });
   const home = dialog.getByRole('link', { name: header.home, exact: true });
   const products = dialog.getByRole('link', { name: menu.products, exact: true });
   const categories = dialog.getByRole('link', { name: storefrontText.categoryBrowsing.label, exact: true });
+  const account = dialog.getByRole('link', { name: 'Mein Konto', exact: true });
   const cart = dialog.getByRole('link', { name: menu.cart, exact: true });
   await trigger.focus();
   await page.keyboard.press('Enter');
   await expect(close).toBeFocused();
 
   for (const [key, target] of [
-    ['Shift+Tab', cart], ['Tab', close], ['Tab', home], ['Tab', products], ['Tab', categories], ['Tab', cart],
+    ['Shift+Tab', cart], ['Tab', close], ['Tab', search], ['Tab', searchSubmit],
+    ['Tab', home], ['Tab', products], ['Tab', categories], ['Tab', account], ['Tab', cart],
   ] as const) {
     await page.keyboard.press(key);
     if (browserName === 'webkit') {

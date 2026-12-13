@@ -9,6 +9,7 @@ import { productHref, storefrontRoutes } from "@/config/navigation";
 import { formatCurrency, formatNumber } from "@/lib/format";
 import { useCart } from "./cart-provider";
 import type { CartMerchandise } from "@/lib/cart";
+import { checkoutPath } from "@/lib/checkout";
 
 const continueLinkClass = "inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-primary underline underline-offset-4";
 const lineMessages = {
@@ -148,8 +149,7 @@ export function CartContents({ catalogue }: { catalogue: readonly CartMerchandis
               <dt>Zwischensumme</dt><dd className="tabular-nums">{formatCurrency(subtotalCents)}</dd>
             </dl>
             {remote?.items.some(item => item.subtotalCents === null) && <p className="text-sm text-muted-foreground">Die Zwischensumme enthält nur verfügbare Artikel in der verfügbaren Menge.</p>}
-            <Button type="button" className="min-h-11 w-full" disabled>Zur Kasse</Button>
-            <p className="text-sm text-muted-foreground">Bestellungen sind derzeit nicht möglich.</p>
+            <Link href={checkoutPath} className={buttonVariants({ className: "min-h-11 w-full" })}>Zur Kasse</Link>
           </section>
         </div>
       )}

@@ -61,7 +61,7 @@ public sealed class AuthController(
     public async Task<IActionResult> Me()
     {
         var user = await users.GetUserAsync(User);
-        return user is null ? Unauthorized() : Ok(new { email = user.Email, roles = await users.GetRolesAsync(user) });
+        return user is null ? Unauthorized() : Ok(new { customerId = user.Id, email = user.Email, roles = await users.GetRolesAsync(user) });
     }
 
     [HttpPost("confirm-email")]
