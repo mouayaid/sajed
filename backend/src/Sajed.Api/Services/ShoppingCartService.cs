@@ -10,11 +10,14 @@ public sealed class ShoppingCartService(CatalogueDbContext db)
 {
     public const long MaxSafeInteger = 9_007_199_254_740_991;
 
-    public async Task<CartDto> GetAsync(string customerId, CancellationToken ct)
+    public async Task<CartDto> GetAsync(string customerId, CancellationToken ct) =>
+        (await GetSnapshotAsync(customerId, ct)).Cart;
+
+    internal async Task<(CartDto Cart, Dictionary<string, ProductVariant> Variants)> GetSnapshotAsync(string customerId, CancellationToken ct)
     {
         var items = await db.ShoppingCartItems.AsNoTracking().Where(item => item.CustomerId == customerId).ToListAsync(ct);
         var variants = await LoadVariantsAsync(items.Select(item => item.VariantId), ct);
-        return Snapshot(customerId, items, variants);
+        return (Snapshot(customerId, items, variants), variants);
     }
 
     public Task<CartDto> ChangeAsync(string customerId, string variantId, int quantity, int? expectedQuantity, CancellationToken ct) =>

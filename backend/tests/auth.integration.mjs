@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { cartChecks } from './cart.integration.mjs';
 import { checkoutChecks } from './checkout.integration.mjs';
+import { orderChecks } from './orders.integration.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const api = join(root, 'backend/src/Sajed.Api/bin/Debug/net10.0/Sajed.Api.dll');
@@ -16,12 +17,13 @@ const frontend = join(root, 'frontend');
 const container = process.env.SAJED_AUTH_TEST_CONTAINER ?? 'sajed-task17-postgres-1';
 const fixtureId = randomUUID();
 const email = role => `auth-test-${fixtureId}-${role}@example.test`;
-const fixtures = ['admin', 'confirmed', 'unconfirmed', 'browser', 'cart-a', 'cart-b', 'checkout-a', 'checkout-b'].map(email);
+const fixtures = ['admin', 'confirmed', 'unconfirmed', 'browser', 'cart-a', 'cart-b', 'checkout-a', 'checkout-b', 'order-a', 'order-b'].map(email);
 const password = 'Auth-regression-Initial-42!';
 const replacement = 'Auth-regression-Replacement-57!';
 const browserOnly = process.argv.includes('--chromium');
 const cartOnly = process.argv.includes('--cart');
 const checkoutOnly = process.argv.includes('--checkout');
+const ordersOnly = process.argv.includes('--orders');
 const allChromium = browserOnly && process.argv.includes('--all');
 
 function docker(args, input) {
@@ -65,8 +67,8 @@ class Client {
 
   constructor(origin) { this.origin = origin; }
 
-  async request(route, status, { data, token, method = data === undefined ? 'GET' : 'POST' } = {}) {
-    const headers = new Headers();
+  async request(route, status, { data, token, headers: extraHeaders, method = data === undefined ? 'GET' : 'POST' } = {}) {
+    const headers = new Headers(extraHeaders);
     headers.set('Cookie', [...this.cookies.values()].join('; '));
     if (token) headers.set('X-CSRF-TOKEN', token);
     if (data !== undefined) headers.set('Content-Type', 'application/json');
@@ -81,12 +83,14 @@ class Client {
       else this.cookies.set(name, pair);
     }
     const body = await response.text();
-    assert.equal(response.status, status, `${method} /api/${route}`);
-    if (route === 'auth/me' || route === 'checkout' || route === 'checkout/validate') {
+    const expected = Array.isArray(status) ? status : [status];
+    assert.ok(expected.includes(response.status), `${method} /api/${route}: expected ${expected.join(' or ')}, received ${response.status}`);
+    if (route === 'auth/me' || route === 'checkout' || route === 'checkout/validate' || /^orders(?:\/|$)/.test(route)) {
       const cache = response.headers.get('cache-control')?.split(',').map(value => value.trim());
       assert.ok(cache?.includes('private') && cache.includes('no-store'), `${method} /api/${route} (${status}) must be private and no-store`);
     }
-    return { cookies, body: body ? JSON.parse(body) : null };
+    const json = response.headers.get('content-type')?.includes('json');
+    return { cookies, status: response.status, body: body && json ? JSON.parse(body) : body || null };
   }
 
   async csrf() {
@@ -248,12 +252,18 @@ async function main() {
           SAJED_CART_TEST_EMAIL: email('cart-a'), SAJED_CART_TEST_OTHER_EMAIL: email('cart-b'),
           SAJED_CHECKOUT_TEST_EMAIL: email('checkout-a'), SAJED_CHECKOUT_TEST_OTHER_EMAIL: email('checkout-b'),
           SAJED_CHECKOUT_TEST_PASSWORD: password,
+          SAJED_ORDER_TEST_EMAIL: email('order-a'), SAJED_ORDER_TEST_OTHER_EMAIL: email('order-b'),
+          SAJED_ORDER_TEST_PASSWORD: password,
         },
       });
       assert.equal(await browserRun.done, 0, 'Focused Chromium checks failed');
     }
-    if (checkoutOnly || allChromium) {
-      await checkoutChecks(context, browserOnly ? () => runBrowser(allChromium ? [] : ['checkout.spec.ts']) : undefined);
+    if (allChromium) {
+      await checkoutChecks(context, () => orderChecks(context, () => runBrowser([]), true));
+    } else if (ordersOnly) {
+      await orderChecks(context, browserOnly ? () => runBrowser(['orders.spec.ts']) : undefined);
+    } else if (checkoutOnly) {
+      await checkoutChecks(context, browserOnly ? () => runBrowser(['checkout.spec.ts']) : undefined);
     } else if (browserOnly) {
       await server.start();
       await runBrowser(cartOnly ? ['shopping.spec.ts', 'persistent-cart.spec.ts'] : ['auth.spec.ts', 'header.spec.ts', 'footer.spec.ts']);

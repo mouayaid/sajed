@@ -18,10 +18,13 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
     public DbSet<ShoppingCart> ShoppingCarts => Set<ShoppingCart>();
     public DbSet<ShoppingCartItem> ShoppingCartItems => Set<ShoppingCartItem>();
     public DbSet<ShoppingCartMerge> ShoppingCartMerges => Set<ShoppingCartMerge>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        OrderMapping.Configure(model);
         model.Entity<ApplicationUser>()
             .HasIndex(user => user.NormalizedEmail)
             .IsUnique()

@@ -30,14 +30,11 @@ public sealed class CheckoutController(ShoppingCartService carts) : ControllerBa
         if (string.IsNullOrEmpty(customerId)) return Unauthorized();
 
         var cart = await carts.GetAsync(customerId, ct);
-        var issues = cart.Items.Count == 0
-            ? [new CheckoutIssue("empty_cart", null)]
-            : cart.Items.Where(item => item.Availability != "available")
-                .Select(item => new CheckoutIssue(item.Availability, item.VariantId)).ToArray();
-        var snapshot = new CheckoutSnapshot(User.FindFirstValue(ClaimTypes.Email), cart, issues);
+        var issues = CheckoutCartReview.Issues(cart);
+        var version = validating && issues.Length == 0 ? CheckoutCartReview.Version(cart) : null;
+        var snapshot = new CheckoutSnapshot(User.FindFirstValue(ClaimTypes.Email), cart, issues, version);
         return validating && issues.Length > 0 ? Conflict(snapshot) : Ok(snapshot);
     }
 }
 
-public sealed record CheckoutIssue(string Code, string? VariantId);
-public sealed record CheckoutSnapshot(string? Email, CartDto Cart, CheckoutIssue[] Issues);
+public sealed record CheckoutSnapshot(string? Email, CartDto Cart, CheckoutIssue[] Issues, string? CartVersion);

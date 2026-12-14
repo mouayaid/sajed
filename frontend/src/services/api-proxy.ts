@@ -9,7 +9,7 @@ export function apiResponse(status: number, message: string) {
 export async function forwardApi(request: NextRequest, path: string) {
   const origin = process.env.SAJED_API_URL ?? process.env.SAJED_CATALOGUE_API_URL?.replace(/\/api\/catalogue\/?$/, "") ?? "http://localhost:5226";
   const headers = new Headers();
-  for (const name of ["content-type", "cookie", "x-csrf-token"]) {
+  for (const name of ["content-type", "cookie", "x-csrf-token", "idempotency-key", "x-expected-customer"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }

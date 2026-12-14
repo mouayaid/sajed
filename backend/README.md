@@ -66,7 +66,7 @@ The cart integration uses uniquely named temporary accounts and catalogue fixtur
 
 Addresses accept `firstName`, `lastName`, `street`, `houseNumber`, optional `addressLine2`, `postalCode`, `city`, and `country`. The API requires a valid email, enforces field length limits and accepts only `DE` with a five-digit German postal code. Invalid fields return HTTP 400 with `code: invalid_details` and field-keyed `errors`, such as `delivery.postalCode`.
 
-The validation response uses the current customer cart and current catalogue prices. HTTP 409 returns that same snapshot with `issues` for an empty cart or lines with unavailable products, inactive variants, insufficient stock, or unrepresentable prices. The endpoint leaves cart quantities and inventory intact. Address input is validated in memory. No order, shipping charge, or payment is created.
+The validation response uses the current customer cart and current catalogue prices. HTTP 200 includes `cartVersion` for order preparation. HTTP 409 returns that same snapshot with `issues` for an empty cart or lines with unavailable products, inactive variants, insufficient stock, or unrepresentable prices. The endpoint leaves cart quantities and inventory intact. Address input is validated in memory. Only the separate order endpoint persists an order.
 
 ```powershell
 dotnet build backend/src/Sajed.Api
@@ -79,3 +79,31 @@ node backend/tests/auth.integration.mjs --chromium --all
 ```
 
 The runner uses the isolated `sajed-task17-postgres-1` container by default. Set `SAJED_AUTH_TEST_CONTAINER` to use a different isolated instance with the schema and seed already applied. The runner removes its temporary fixtures.
+
+## Order management foundation
+
+Migration `20261213215132_OrderManagementFoundation` adds `Orders` and `OrderItems`. Orders store a UUID, a unique `SAJED-…` reference, customer ID, UTC creation time, contact email, and required delivery and billing snapshots. Billing defaults to a copy of delivery. Items store the product name, selected option description, SKU, quantity, and prices. A nullable catalogue variant reference is cleared if its variant is deleted. The saved item fields remain readable after catalogue edits and deletions. EUR amounts use exact integer cents in PostgreSQL `bigint` columns, capped at JavaScript's safe integer limit. Database checks enforce Germany, EUR, pending payment, and nonnegative and internally consistent line amounts.
+
+The sole status, `pending_payment`, represents an internal preparation record. It does not authorize payment or fulfilment. Further validation and inventory protection are required before enabling payment. Stock is rechecked at creation. The API leaves inventory and the customer cart intact. Shipping, tax, expiry, cancellations, and fulfilment transitions are deferred.
+
+| Endpoint | Contract |
+|---|---|
+| `POST /api/orders` | Requires a customer cookie, `X-CSRF-TOKEN`, and a UUID `Idempotency-Key`. The JSON body contains the checkout fields and the accepted `cartVersion`. HTTP 201 returns the saved summary and a Location. An exact replay returns HTTP 200 with that summary. |
+| `GET /api/orders/{orderNumber}` | Returns the caller's saved summary, including status, items, contact, both addresses, currency, subtotal and creation time. An unknown order or an order owned by another customer returns HTTP 404. The optional `X-Expected-Customer` header narrows the lookup for a storefront tab that is still resolving an account switch. Authorization and the lookup always use the principal. |
+
+Both routes apply `Cache-Control: private, no-store` before authorization and antiforgery checks. Invalid request details return HTTP 400 with field errors. HTTP 409 with `checkout_changed` or `cart_invalid` requires a new review of the cart and details. `idempotency_conflict` indicates reuse of a key with different effective order data.
+
+Creation locks the customer's cart row using the same lock as cart writers, then reads the catalogue in a single SQL statement. The cart version covers the owner, variants, quantities, names, options and prices. The server recalculates amounts and persists the order and all lines in one transaction. A database unique index scopes the key to the customer. After taking the lock the service checks for a committed order before reading the current cart, so a retry can recover a lost response even if the cart has changed. The stored fingerprint compares normalized contact and address snapshots with the accepted cart version.
+
+With `ConnectionStrings__Catalogue` set for an isolated development database, run from the repository root:
+
+```powershell
+dotnet ef database update --project backend/src/Sajed.Api
+dotnet ef migrations has-pending-model-changes --project backend/src/Sajed.Api
+dotnet build backend/src/Sajed.Api
+node backend/tests/auth.integration.mjs --orders
+# Build the frontend first and set SAJED_AUTH_TEST_CONTAINER to the disposable test container.
+$env:E2E_SERVER = 'production'
+node backend/tests/auth.integration.mjs --orders --chromium
+node backend/tests/auth.integration.mjs --chromium --all
+```

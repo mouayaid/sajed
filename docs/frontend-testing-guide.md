@@ -149,7 +149,9 @@ Cart mutations use the Web Locks API when available, so overlapping same-origin 
 
 ## Checkout foundation
 
-The populated cart links to `/kasse`. Guests go to `/anmelden?weiter=%2Fkasse`, and sign-in allows only this checkout return path. The page waits for cart synchronization before it shows customer details or an order summary. Delivery and optional separate billing accept German addresses with five-digit postal codes. The API rechecks the cart and details when the customer chooses **Angaben prüfen**. Invalid stock or unavailable variants block validation and direct the customer back to the cart. The subtotal uses current EUR prices. Checkout keeps address edits in page memory across refreshes for the same customer. Validation success belongs to the submitted email, delivery address, active billing address, and checked cart. Equivalent refreshes preserve it. A relevant change clears the message, including a change to the default email when the shopper has left it unedited. Old validation responses stay obsolete even if the original values return. Order creation, shipping calculations, and payments are deferred.
+The populated cart links to `/kasse`. Guests go to `/anmelden?weiter=%2Fkasse`, and sign-in allows only this checkout return path. The page waits for cart synchronization before it shows customer details or an order summary. Delivery and optional separate billing accept German addresses with five-digit postal codes. The API rechecks the cart and details when the customer chooses **Angaben prüfen**. Invalid stock or unavailable variants block validation and direct the customer back to the cart. The subtotal uses current EUR prices. Checkout keeps address edits in page memory across refreshes for the same customer. Validation success belongs to the submitted email, delivery address, active billing address, and checked cart. Equivalent refreshes preserve it. A relevant change clears the message, including a change to the default email when the shopper has left it unedited. Old validation responses stay obsolete even if the original values return.
+
+After validation, **Bestellung vorbereiten** uses the accepted cart version. Retrying the same submission reuses its key. A cart or price conflict reloads the authoritative summary and requires validation again. A successful preparation opens `/bestellungen/[orderNumber]`, which shows the saved snapshots and **Zahlung ausstehend**. The cart remains intact. Items are not reserved. The order Chromium tests cover a lost response after commit, duplicate submission feedback, account switches, expiry, conflicts, and direct owner and non-owner navigation. [Order API and test commands](../backend/README.md#order-management-foundation)
 
 The storefront provider owns one confirmed session for the cart, header, account page, and checkout. Cart refreshes wait for the `/api/auth/me` check before taking the shared cart lock, then verify the cart revision and confirmed owner again. Guest-cart draft ownership changes still use the lock and the captured draft ID. While the guest session is being rechecked after sign-in, checkout stays on its loading state. A confirmed account, role, or guest transition changes the session generation and drops the prior checkout draft. Pending login and logout operations use a separate version, so signing in again as the same customer can retire older operations while preserving the draft. Cross-tab notifications trigger a profile check. A rejected or superseded logout can clear customer information only if that check confirms the session changed. A current 401 from a protected checkout or cart request, including cart mutation recovery, confirms expiry. Wrong credentials on sign-in, HTTP 403, and transient failures leave the current session intact. An unresolved profile can be retried manually or by returning to the tab.
 
@@ -158,6 +160,7 @@ Run `npm run test:checkout` in `frontend` for address validation and the sign-in
 ```powershell
 $env:E2E_SERVER = 'production'
 node backend/tests/auth.integration.mjs --checkout --chromium
+node backend/tests/auth.integration.mjs --orders --chromium
 node backend/tests/auth.integration.mjs --chromium --all
 ```
 
@@ -165,6 +168,7 @@ node backend/tests/auth.integration.mjs --chromium --all
 
 - The Task 14 origin lifecycle test’s unset case can inherit `SAJED_SITE_URL` from a Next.js dotenv file. Run that case in a clean environment until the harness isolates dotenv configuration.
 - The origin lifecycle test’s fetch deadline can expire under concurrent browser-test load. Run the lifecycle suite separately to reduce contention.
+- Task 20 P3: A replayed cross-tab notification during a successful checkout sign-in can leave the shopper on the sign-in page. The authenticated session is established and the shopper can reopen checkout through the cart.
 - Verify screen-reader announcements for selection, add confirmation, and cart updates. Check gallery and cart focus with text zoom and OS forced colors.
 - Verify the product gallery, cart controls, and filter Sheet on physical iOS and Android devices, including Sheet scrolling and dismissal and touch target sizes.
 

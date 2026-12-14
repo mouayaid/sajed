@@ -53,6 +53,7 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdent
 });
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<ShoppingCartService>();
+builder.Services.AddScoped<OrderService>();
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, ".keys")));
 if (builder.Environment.IsDevelopment())
@@ -117,7 +118,7 @@ app.UseRouting();
 app.Use(async (context, next) =>
 {
     var path = context.Request.Path;
-    if (path.StartsWithSegments("/api/checkout") ||
+    if (path.StartsWithSegments("/api/checkout") || path.StartsWithSegments("/api/orders") ||
         string.Equals(path.Value?.TrimEnd('/'), "/api/auth/me", StringComparison.OrdinalIgnoreCase))
     {
         context.Response.OnStarting(() =>

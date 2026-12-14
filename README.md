@@ -1,6 +1,6 @@
 # SAJED
 
-SAJED is an e-commerce platform under active development for the German market. It is designed as a stock-based, single-vendor shop spanning multiple product categories, with a German-language storefront. The storefront and paginated product listing use a typed mock catalogue. The backend, database, and deployment infrastructure are planned.
+SAJED is an e-commerce platform under active development for the German market. It is designed as a stock-based, single-vendor shop spanning multiple product categories, with a German-language storefront. The storefront supports the ASP.NET Core and PostgreSQL catalogue and a local catalogue fixture.
 
 ## Implemented storefront
 
@@ -14,12 +14,13 @@ SAJED is an e-commerce platform under active development for the German market. 
 - Product detail pages at `/produkte/[slug]`, linked from product cards, with specifications, German pricing and availability, and a keyboard-accessible image gallery.
 - Variant selection and stock-limited cart controls, with a local guest cart, a PostgreSQL-backed customer cart, and a shared counter at `/warenkorb`.
 - Authenticated checkout foundation at `/kasse`, with contact and address validation and an authoritative cart summary.
+- Pending-payment order preparation and a customer-only summary at `/bestellungen/[orderNumber]`.
 - Server-side product search at `/produkte?q=...`, including German spelling normalization, metadata and active-SKU matching, URL-persistent filters, sorting, pagination, and responsive header/mobile search controls.
 - Reusable product and category cards, grids, and supporting price and availability components.
 - Accessibility features including semantic landmarks, a keyboard skip link, labelled controls, and an accessible modal drawer.
 - Automated catalogue and browser regression tests, including responsive layout and keyboard interaction coverage.
 
-Checkout checks details and cart availability without creating an order. Shipping costs and payment remain deferred.
+**Angaben prüfen** validates checkout. The separate **Bestellung vorbereiten** action persists an internal pending-payment record and leaves the cart and stock intact. Payment, inventory reservations, shipping costs, and tax calculation remain deferred.
 
 ## Technology stack
 
@@ -113,7 +114,7 @@ Task 10 recorded passing lint, type checking, and a production build, as well as
 
 1. Define the catalogue and inventory API contracts, then establish the ASP.NET Core and PostgreSQL foundation.
 2. Connect the storefront to the API and extend product discovery with search.
-3. Build order creation, shipping, and payment flows on the checkout foundation.
+3. Add payment and fulfilment flows, including inventory protection, shipping, and tax calculation.
 4. Add Docker-based development infrastructure and GitHub Actions validation, then prepare deployment and operational checks.
 
 ## Security

@@ -13,11 +13,13 @@ import {
   type AddressField, type CheckoutAddress, type CheckoutDetails, type CheckoutErrors,
 } from "@/lib/checkout";
 import { formatCurrency, formatNumber } from "@/lib/format";
+import { isOrderNumber, orderSubmission, type OrderSubmission } from "@/lib/orders";
 
 type CheckoutSnapshot = {
   email: string | null;
   cart: RemoteCart;
   issues: { code: string; variantId: string | null }[];
+  cartVersion?: string | null;
 };
 
 function cartValidationKey({ cart, issues }: CheckoutSnapshot) {
@@ -66,9 +68,13 @@ function CheckoutSession() {
   const [separateBilling, setSeparateBilling] = useState(false);
   const [errors, setErrors] = useState<CheckoutErrors>({});
   const [failure, setFailure] = useState<string>();
-  const [validation, setValidation] = useState<{ key: string; details: CheckoutDetails; usesDefaultEmail: boolean }>();
-  const [busy, setBusy] = useState(false);
+  const [validation, setValidation] = useState<{
+    key: string; details: CheckoutDetails; usesDefaultEmail: boolean; cartVersion?: string | null;
+  }>();
+  const [pending, setPending] = useState<"validation" | "order">();
+  const busy = pending !== undefined;
   const submitting = useRef<AbortController | null>(null);
+  const orderAttempt = useRef<OrderSubmission | null>(null);
   const editRevision = useRef(0);
   const current = (result?.source === source && result.attempt === attempt) ? result : undefined;
   const checkout = current?.value;
@@ -140,7 +146,7 @@ function CheckoutSession() {
     const submitted = { key: validationKey(checkout, details), details, usesDefaultEmail: email === null };
     const responseIsCurrent = () => !request.signal.aborted && getSnapshot().remote === source;
     submitting.current = request;
-    setBusy(true);
+    setPending("validation");
     try {
       const response = await fetch("/api/checkout/validate", {
         method: "POST", cache: "no-store", headers: { "content-type": "application/json", "x-csrf-token": source.csrfToken },
@@ -171,12 +177,61 @@ function CheckoutSession() {
       }
       setResult({ source, attempt, value: checked });
       const displayed = submitted.usesDefaultEmail ? { ...details, email: checked.email ?? "" } : details;
-      if (response.ok && checked.issues.length === 0 && submitted.key === validationKey(checked, displayed)) setValidation(submitted);
+      if (response.ok && checked.issues.length === 0 && submitted.key === validationKey(checked, displayed)) {
+        setValidation({ ...submitted, cartVersion: checked.cartVersion });
+      }
     } catch {
       if (responseIsCurrent() && editRevision.current === submittedRevision) setFailure(loadError);
     } finally {
       submitting.current = null;
-      setBusy(false);
+      setPending(undefined);
+    }
+  }
+
+  async function prepareOrder() {
+    if (submitting.current || !source?.csrfToken || getSnapshot().remote !== source ||
+      !checkout || checkout.issues.length || !validation?.cartVersion || validation.key !== validationKey(checkout, details)) return;
+    const { cartVersion } = validation;
+    const operation = orderSubmission(details, cartVersion, orderAttempt.current, () => crypto.randomUUID());
+    orderAttempt.current = operation;
+    const request = new AbortController();
+    const submittedRevision = editRevision.current;
+    const isCurrent = () => !request.signal.aborted && getSnapshot().remote === source && editRevision.current === submittedRevision;
+    submitting.current = request;
+    setFailure(undefined);
+    setPending("order");
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST", cache: "no-store",
+        headers: { "content-type": "application/json", "x-csrf-token": source.csrfToken, "idempotency-key": operation.idempotencyKey },
+        body: JSON.stringify({ ...details, cartVersion }),
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]),
+      });
+      if (!isCurrent()) return;
+      if (response.status === 401) {
+        checkoutUnauthorized(source, generation);
+        return;
+      }
+      const value = await response.json();
+      if (!isCurrent()) return;
+      if (response.ok && typeof value.orderNumber === "string" && isOrderNumber(value.orderNumber)) {
+        router.push(`/bestellungen/${value.orderNumber}`);
+        return;
+      }
+      if (value.code === "checkout_changed" || value.code === "cart_invalid") {
+        setValidation(undefined);
+        setAttempt(previous => previous + 1);
+      } else if (value.code === "invalid_details" && value.errors) {
+        setErrors(value.errors);
+        setValidation(undefined);
+        return;
+      }
+      setFailure(typeof value.message === "string" ? value.message : "Die Bestellung konnte nicht vorbereitet werden. Bitte versuchen Sie es erneut.");
+    } catch {
+      if (isCurrent()) setFailure("Die Bestellung konnte nicht vorbereitet werden. Bitte versuchen Sie es erneut.");
+    } finally {
+      submitting.current = null;
+      setPending(undefined);
     }
   }
 
@@ -216,7 +271,19 @@ function CheckoutSession() {
           {showErrors && <p role="alert" className="text-sm text-destructive-text">Bitte korrigieren Sie die markierten Angaben.</p>}
           {failure && <p role="alert" className="text-sm text-destructive-text">{failure}</p>}
           {validated && <p role="status" className="text-sm text-primary">Ihre Angaben und Ihr Warenkorb wurden geprüft. Es wurde keine Bestellung aufgegeben.</p>}
-          <Button type="submit" disabled={blocked || busy} className="min-h-11 w-full sm:w-auto">{busy ? "Angaben werden geprüft …" : "Angaben prüfen"}</Button>
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" disabled={blocked || busy} className="min-h-11 w-full sm:w-auto">
+              {pending === "validation" ? "Angaben werden geprüft …" : "Angaben prüfen"}
+            </Button>
+            {validated && validation?.cartVersion && (
+              <Button type="button" variant="outline" disabled={busy} onClick={() => void prepareOrder()} className="min-h-11 w-full sm:w-auto">
+                {pending === "order" ? "Bestellung wird vorbereitet …" : "Bestellung vorbereiten"}
+              </Button>
+            )}
+          </div>
+          {validated && validation?.cartVersion && (
+            <p className="text-sm text-muted-foreground">Die Vorbereitung löst keine Zahlung aus. Der Warenkorb bleibt erhalten und Artikel werden nicht reserviert.</p>
+          )}
         </form>
       )}
       <section className={panelClass} aria-labelledby="checkout-summary">
@@ -237,7 +304,7 @@ function CheckoutSession() {
           <dl className="flex flex-wrap justify-between gap-2 border-y border-border py-3 font-semibold">
             <dt>{blocked ? "Zwischensumme verfügbarer Artikel" : "Zwischensumme"}</dt><dd>{formatCurrency(checkout.cart.subtotalCents)}</dd>
           </dl>
-          <p className="text-sm text-muted-foreground">Versandkosten werden noch nicht berechnet. Bestellungen sind derzeit nicht möglich.</p>
+          <p className="text-sm text-muted-foreground">Versandkosten werden noch nicht berechnet. Zahlungen sind derzeit nicht möglich.</p>
         </>}
         {blocked && <Link className={cartLinkClass} href={storefrontRoutes.cart.href}>Zum Warenkorb</Link>}
       </section>
