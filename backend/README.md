@@ -107,3 +107,34 @@ $env:E2E_SERVER = 'production'
 node backend/tests/auth.integration.mjs --orders --chromium
 node backend/tests/auth.integration.mjs --chromium --all
 ```
+
+## Inventory reservation foundation
+
+Migration `20261214165615_InventoryReservationFoundation` adds one reservation row per order item. Physical stock remains on the product variant and is never decremented by checkout. An active reservation is represented by its non-null variant reference and a pending order whose `ReservationExpiresAt` is later than the database UTC clock. Cancellation or expiry clears the reservation's variant reference in the same transaction that closes the order. The order is the authoritative lifecycle record for reservation creation and expiry timestamps; historical Task 21 orders have no reservation rows and report `unreserved`.
+
+Available stock is calculated in PostgreSQL as physical variant stock minus quantities on active, unexpired reservation rows. If physical stock is corrected below active reservations, availability is reported as zero so catalogue, cart and checkout reads keep working; the expiry worker logs a warning with the number of oversold variants on each sweep until the reservations end. Cart, checkout and order creation use fresh values; catalogue reads use the same calculation and retain their existing short public cache. Inactive variants and unpublished products remain unavailable. Existing cart quantities are shown as invalid when they exceed current availability rather than being silently rewritten.
+
+Order creation uses a `READ COMMITTED` transaction. It first locks the customer's cart row, checks the customer-scoped idempotency key, then locks all referenced variant rows with `FOR NO KEY UPDATE` in deterministic `C` collation order. It reads stock and reservations after acquiring those locks and commits order, item snapshots and all reservations together. Different customers therefore serialize on shared variant rows. An order-level partial unique index permits at most one pending order with reservations per customer. If any item is unavailable, the transaction rolls back without changing the cart or physical stock. Retries return the original reservation and do not extend expiry.
+
+The reservation lifetime is configured with `Inventory:ReservationMinutes` (environment variable `Inventory__ReservationMinutes`), default `15`, accepted range `1` through `120` minutes. Expiry polling is configured with `Inventory:ExpirySweepSeconds` (`Inventory__ExpirySweepSeconds`), default `30`, accepted range `1` through `300` seconds. Both values are validated during startup. All instances use PostgreSQL `clock_timestamp()` for UTC decisions. At the exact expiry instant a reservation no longer counts against availability. A bounded worker closes overdue orders in batches of 100 under `FOR UPDATE SKIP LOCKED`; a restarted instance catches up on the next pass. Cancellation and expiry lock the same order row, making either terminal transition win once and leaving physical stock unchanged.
+
+Reverting this migration is refused with a clear error once any order is `Expired` or `Cancelled`, because the Task 21 schema cannot represent closed orders and rewriting them would reactivate them.
+
+`POST /api/orders/{orderNumber}/cancel` is customer-owned and CSRF protected; another customer's order is indistinguishable from a missing order. Repeated cancellation is safe. Cancelling an unreserved historical pending order closes it without creating or releasing inventory. Expired orders are returned with effective `expired` status even before background cleanup runs. `GET /api/orders/{orderNumber}` and the recovery route are private and no-store. Task 22 intentionally does not create a payment, shipping charge, inventory decrement, fulfilment transition or payment eligibility. Historical unreserved Task 21 orders must be explicitly reconciled by a future payment/recovery task before they can be considered for payment.
+
+The storefront stores only an opaque idempotency UUID, owner identifier and start time in session storage for up to two hours. It never persists address or authentication data and asks the customer to explicitly recover after a reload. The order summary reports whether stock is reserved, the server expiration timestamp and whether cancellation is currently allowed. Availability can be briefly stale under the public catalogue cache policy; a fresh cart/checkout read and locked order creation remain authoritative.
+
+Run the inventory integrations and Chromium suites against a disposable PostgreSQL container with the migration and catalogue seed applied:
+
+```powershell
+$env:SAJED_AUTH_TEST_CONTAINER = 'your-disposable-postgres-container'
+node backend/tests/auth.integration.mjs --reservations
+node backend/tests/auth.integration.mjs --orders
+node backend/tests/auth.integration.mjs --checkout
+node backend/tests/auth.integration.mjs --cart
+node backend/tests/auth.integration.mjs
+$env:E2E_SERVER = 'production'
+$env:SAJED_CHROMIUM_WORKERS = '1'
+node backend/tests/auth.integration.mjs --reservations --chromium
+node backend/tests/auth.integration.mjs --chromium --all
+```

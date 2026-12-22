@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useCart } from "@/components/cart/cart-provider";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatNumber } from "@/lib/format";
-import { isOrderNumber, type OrderAddress, type OrderSummary } from "@/lib/orders";
+import { isOrderNumber, orderChangeKey, type OrderAddress, type OrderSummary } from "@/lib/orders";
 
 type Result = { key: string } & ({ order: OrderSummary } | { error: "missing" | "unavailable" });
 const linkClass = "inline-flex min-h-11 items-center text-primary underline underline-offset-4";
@@ -16,10 +16,22 @@ export function OrderDetails({ orderNumber }: { orderNumber: string }) {
   const { session, checkingSession, getSnapshot, expireSession, retry } = useCart();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Result>();
+  const [confirmKey, setConfirmKey] = useState<string>();
+  const [cancellingKey, setCancellingKey] = useState<string>();
+  const [cancelError, setCancelError] = useState<string>();
+  const cancelRequest = useRef<AbortController | null>(null);
+  const confirmButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
   const ownerId = session.kind === "authenticated" && session.account.roles.includes("Customer") ? session.account.customerId : null;
   const { generation } = session;
   const key = JSON.stringify([generation, orderNumber, attempt]);
+  const ownerKey = JSON.stringify([generation, orderNumber]);
   const current = result?.key === key ? result : undefined;
+  const reservation = current && "order" in current ? current.order.reservation : undefined;
+  const cancelling = cancellingKey === key;
+  const refresh = useCallback(() => {
+    if (!cancelRequest.current) setAttempt(value => value + 1);
+  }, []);
 
   useEffect(() => {
     if (!ownerId || !isOrderNumber(orderNumber) || checkingSession) return;
@@ -51,8 +63,82 @@ export function OrderDetails({ orderNumber }: { orderNumber: string }) {
       }
     }
     void load(ownerId);
-    return () => request.abort();
+    return () => {
+      request.abort();
+      cancelRequest.current?.abort();
+      cancelRequest.current = null;
+    };
   }, [checkingSession, expireSession, generation, getSnapshot, key, orderNumber, ownerId]);
+
+  useEffect(() => {
+    if (!ownerId || checkingSession || !isOrderNumber(orderNumber)) return;
+    function refreshVisible() { if (document.visibilityState === "visible") refresh(); }
+    function orderChanged(event: StorageEvent) { if (event.key === orderChangeKey) refresh(); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) refresh(); }
+    document.addEventListener("visibilitychange", refreshVisible);
+    window.addEventListener("storage", orderChanged);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshVisible);
+      window.removeEventListener("storage", orderChanged);
+      window.removeEventListener("pageshow", restored);
+    };
+  }, [checkingSession, orderNumber, ownerId, refresh]);
+
+  useEffect(() => {
+    if (!reservation?.isReserved || !reservation.expiresAt) return;
+    const delay = Date.parse(reservation.expiresAt) - Date.parse(reservation.serverTime);
+    if (!Number.isFinite(delay)) return;
+    const timer = window.setTimeout(refresh, Math.max(delay, 100));
+    return () => window.clearTimeout(timer);
+  }, [refresh, reservation]);
+  useEffect(() => {
+    if (confirmKey === key) confirmButton.current?.focus();
+  }, [confirmKey, key]);
+
+  async function cancelOrder() {
+    if (!ownerId || !reservation?.canCancel || confirmKey !== key || cancelRequest.current ||
+      getSnapshot().session.generation !== generation || getSnapshot().checkingSession) return;
+    const request = new AbortController();
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]);
+    cancelRequest.current = request;
+    setCancellingKey(key);
+    setCancelError(undefined);
+    const isCurrent = () => !request.signal.aborted && getSnapshot().session.generation === generation && !getSnapshot().checkingSession;
+    try {
+      const cart = getSnapshot().remote;
+      let token = cart?.customerId === ownerId ? cart.csrfToken : undefined;
+      if (!token) {
+        const csrf = await fetch("/api/auth/csrf", { cache: "no-store", signal });
+        if (!csrf.ok) throw new Error();
+        token = (await csrf.json()).token;
+      }
+      if (!token || !isCurrent()) return;
+      const response = await fetch(`/api/orders/${orderNumber}/cancel`, {
+        method: "POST", cache: "no-store", signal,
+        headers: { "x-csrf-token": token, "x-expected-customer": ownerId },
+      });
+      if (!isCurrent()) return;
+      if (response.status === 401) { expireSession(generation); return; }
+      if (!response.ok) throw new Error();
+      const order: OrderSummary = await response.json();
+      if (!isCurrent()) return;
+      setResult({ key, order });
+      setConfirmKey(undefined);
+      try { localStorage.setItem(orderChangeKey, crypto.randomUUID()); } catch { /* Refresh on visibility remains available. */ }
+      void retry();
+    } catch {
+      if (isCurrent()) {
+        setCancelError(ownerKey);
+        setAttempt(value => value + 1);
+      }
+    } finally {
+      if (cancelRequest.current === request) {
+        cancelRequest.current = null;
+      }
+      if (!cancelRequest.current) setCancellingKey(value => value === key ? undefined : value);
+    }
+  }
 
   if (session.kind === "unknown" && session.failed) return (
     <div className="flex flex-wrap items-center gap-3">
@@ -69,7 +155,7 @@ export function OrderDetails({ orderNumber }: { orderNumber: string }) {
   if ("error" in current) return (
     <div className="flex flex-wrap items-center gap-3">
       <p role="alert">Die Bestellung konnte gerade nicht geladen werden.</p>
-      <Button type="button" variant="outline" onClick={() => setAttempt(value => value + 1)}>Erneut versuchen</Button>
+      <Button type="button" variant="outline" onClick={refresh}>Erneut versuchen</Button>
     </div>
   );
 
@@ -78,8 +164,18 @@ export function OrderDetails({ orderNumber }: { orderNumber: string }) {
     <div className="space-y-5">
       <section aria-label="Bestellstatus" className={panel}>
         <h2 className="break-all text-xl font-semibold">{order.orderNumber}</h2>
-        <p className="font-medium text-primary">Zahlung ausstehend</p>
-        <p>Die Zahlung wurde noch nicht abgeschlossen. Artikel sind nicht reserviert.</p>
+        <p className="font-medium text-primary" role="status">
+          {order.status === "pending_payment" ? "Zahlung ausstehend" :
+            order.status === "expired" ? "Reservierung abgelaufen" : "Bestellung storniert"}
+        </p>
+        <p>Die Zahlung wurde noch nicht abgeschlossen.</p>
+        {order.reservation.isReserved ? <p>Artikel vorübergehend reserviert.</p> :
+          <p>Für diese Bestellung sind keine Artikel reserviert.</p>}
+        {order.reservation.expiresAt && (
+          <p>{order.reservation.isReserved ? "Reservierung gültig bis " : "Ursprüngliche Reservierungsfrist "}
+            <time dateTime={order.reservation.expiresAt}>{dateFormat.format(new Date(order.reservation.expiresAt))} Uhr</time>
+          </p>
+        )}
         <p className="text-sm text-muted-foreground"><time dateTime={order.createdAt}>{dateFormat.format(new Date(order.createdAt))} Uhr</time></p>
       </section>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
@@ -111,6 +207,27 @@ export function OrderDetails({ orderNumber }: { orderNumber: string }) {
           <Address title="Rechnungsadresse" address={order.billing} />
         </div>
       </div>
+      {cancelError === ownerKey && <p role="alert">Die Stornierung konnte nicht bestätigt werden. Prüfen Sie den angezeigten Bestellstatus.</p>}
+      {order.reservation.canCancel && (
+        <section aria-label="Bestellung stornieren" className={panel} aria-busy={cancelling}>
+          {confirmKey === key ? (
+            <>
+              <p>Bestellung wirklich stornieren? Reservierte Artikel werden wieder freigegeben.</p>
+              <div className="flex flex-wrap gap-3">
+                <Button ref={confirmButton} type="button" variant="destructive" disabled={cancelling} onClick={() => void cancelOrder()}>
+                  {cancelling ? "Bestellung wird storniert …" : "Stornierung bestätigen"}
+                </Button>
+                <Button type="button" variant="outline" disabled={cancelling} onClick={() => {
+                  setConfirmKey(undefined);
+                  requestAnimationFrame(() => cancelButton.current?.focus());
+                }}>
+                  Abbrechen
+                </Button>
+              </div>
+            </>
+          ) : <Button ref={cancelButton} type="button" variant="outline" onClick={() => setConfirmKey(key)}>Bestellung stornieren</Button>}
+        </section>
+      )}
       <Link href="/warenkorb" className={linkClass}>Zum Warenkorb</Link>
     </div>
   );

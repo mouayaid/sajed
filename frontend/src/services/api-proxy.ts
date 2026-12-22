@@ -1,6 +1,7 @@
 import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
+import { orderLocation } from "@/lib/orders";
 
 export function apiResponse(status: number, message: string) {
   return NextResponse.json({ message }, { status, headers: { "cache-control": "private, no-store" } });
@@ -31,6 +32,9 @@ export async function forwardApi(request: NextRequest, path: string) {
     status: response.status,
     headers: { "content-type": response.headers.get("content-type") ?? "application/json", "cache-control": "private, no-store" },
   });
+  const location = path === "/api/orders" && response.status === 201 && response.headers.get("location");
+  const localLocation = location && orderLocation(location, response.url);
+  if (localLocation) result.headers.set("location", localLocation);
   for (const cookie of response.headers.getSetCookie()) {
     result.headers.append("set-cookie", cookie.replace(/;\s*Domain=[^;]+/i, ""));
   }

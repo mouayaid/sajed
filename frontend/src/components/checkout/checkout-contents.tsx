@@ -13,7 +13,7 @@ import {
   type AddressField, type CheckoutAddress, type CheckoutDetails, type CheckoutErrors,
 } from "@/lib/checkout";
 import { formatCurrency, formatNumber } from "@/lib/format";
-import { isOrderNumber, orderSubmission, type OrderSubmission } from "@/lib/orders";
+import { clearOrderRecovery, getOrderRecovery, isOrderNumber, saveOrderRecovery } from "@/lib/orders";
 
 type CheckoutSnapshot = {
   email: string | null;
@@ -35,6 +35,7 @@ function validationKey(cart: CheckoutSnapshot, details: CheckoutDetails) {
 }
 
 const loadError = "Die Kasse ist momentan nicht erreichbar. Bitte versuchen Sie es erneut.";
+const uncertainOrder = "Das Ergebnis der Bestellvorbereitung konnte nicht bestätigt werden. Suchen Sie Ihre Bestellung oder versuchen Sie es auf dieser Seite erneut.";
 const cartLinkClass = "inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4";
 const panelClass = "space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5";
 const issueMessages: Record<string, string> = {
@@ -57,7 +58,7 @@ export function CheckoutContents() {
 }
 
 function CheckoutSession() {
-  const { session, checkingSession, mode, remote, error: cartError, retry, getSnapshot, checkoutUnauthorized } = useCart();
+  const { session, checkingSession, mode, remote, error: cartError, retry, getSnapshot, checkoutUnauthorized, expireSession } = useCart();
   const router = useRouter();
   const source = mode === "customer" && !cartError ? remote : null;
   const [result, setResult] = useState<{ source: RemoteCart; attempt: number; value?: CheckoutSnapshot }>();
@@ -71,10 +72,13 @@ function CheckoutSession() {
   const [validation, setValidation] = useState<{
     key: string; details: CheckoutDetails; usesDefaultEmail: boolean; cartVersion?: string | null;
   }>();
-  const [pending, setPending] = useState<"validation" | "order">();
+  const [pending, setPending] = useState<"validation" | "order" | "recovery">();
+  const owner = session.kind === "authenticated" && session.account.roles.includes("Customer") ? session.account.customerId : null;
+  const [recoveryKey, setRecoveryKey] = useState(() => owner ? getOrderRecovery(owner)?.key : undefined);
+  const [existingOrder, setExistingOrder] = useState<string>();
+  const [recoveryMessage, setRecoveryMessage] = useState<string>();
   const busy = pending !== undefined;
   const submitting = useRef<AbortController | null>(null);
-  const orderAttempt = useRef<OrderSubmission | null>(null);
   const editRevision = useRef(0);
   const current = (result?.source === source && result.attempt === attempt) ? result : undefined;
   const checkout = current?.value;
@@ -189,21 +193,25 @@ function CheckoutSession() {
   }
 
   async function prepareOrder() {
-    if (submitting.current || !source?.csrfToken || getSnapshot().remote !== source ||
+    if (!owner || submitting.current || !source?.csrfToken || getSnapshot().remote !== source ||
       !checkout || checkout.issues.length || !validation?.cartVersion || validation.key !== validationKey(checkout, details)) return;
     const { cartVersion } = validation;
-    const operation = orderSubmission(details, cartVersion, orderAttempt.current, () => crypto.randomUUID());
-    orderAttempt.current = operation;
+    const key = recoveryKey ?? getOrderRecovery(owner)?.key ?? crypto.randomUUID();
+    if (getOrderRecovery(owner)?.key !== key) saveOrderRecovery(owner, key);
+    setRecoveryKey(key);
     const request = new AbortController();
     const submittedRevision = editRevision.current;
-    const isCurrent = () => !request.signal.aborted && getSnapshot().remote === source && editRevision.current === submittedRevision;
+    const isCurrent = () => !request.signal.aborted && getSnapshot().remote === source &&
+      getSnapshot().session.generation === generation && !getSnapshot().checkingSession && editRevision.current === submittedRevision;
     submitting.current = request;
     setFailure(undefined);
+    setRecoveryMessage(undefined);
     setPending("order");
     try {
       const response = await fetch("/api/orders", {
         method: "POST", cache: "no-store",
-        headers: { "content-type": "application/json", "x-csrf-token": source.csrfToken, "idempotency-key": operation.idempotencyKey },
+        headers: { "content-type": "application/json", "x-csrf-token": source.csrfToken,
+          "idempotency-key": key, "x-expected-customer": owner },
         body: JSON.stringify({ ...details, cartVersion }),
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]),
       });
@@ -212,42 +220,107 @@ function CheckoutSession() {
         checkoutUnauthorized(source, generation);
         return;
       }
-      const value = await response.json();
+      const value = await response.json().catch(() => null);
       if (!isCurrent()) return;
-      if (response.ok && typeof value.orderNumber === "string" && isOrderNumber(value.orderNumber)) {
+      if (response.ok && typeof value?.orderNumber === "string" && isOrderNumber(value.orderNumber)) {
+        clearOrderRecovery(owner, key);
+        setRecoveryKey(undefined);
         router.push(`/bestellungen/${value.orderNumber}`);
+        void retry();
         return;
       }
-      if (value.code === "checkout_changed" || value.code === "cart_invalid") {
+      if (response.status >= 500 || response.ok) {
+        setFailure(uncertainOrder);
+        return;
+      }
+      if (value?.code !== "idempotency_conflict") {
+        clearOrderRecovery(owner, key);
+        setRecoveryKey(undefined);
+      }
+      if (value?.code === "active_order" && typeof value.orderNumber === "string" && isOrderNumber(value.orderNumber)) {
+        setExistingOrder(value.orderNumber);
+      } else if (value?.code === "checkout_changed" || value?.code === "cart_invalid") {
         setValidation(undefined);
         setAttempt(previous => previous + 1);
-      } else if (value.code === "invalid_details" && value.errors) {
+      } else if (value?.code === "invalid_details" && value.errors) {
         setErrors(value.errors);
         setValidation(undefined);
         return;
       }
-      setFailure(typeof value.message === "string" ? value.message : "Die Bestellung konnte nicht vorbereitet werden. Bitte versuchen Sie es erneut.");
+      setFailure(typeof value?.message === "string" ? value.message : "Die Bestellvorbereitung ist momentan nicht möglich.");
     } catch {
-      if (isCurrent()) setFailure("Die Bestellung konnte nicht vorbereitet werden. Bitte versuchen Sie es erneut.");
+      if (isCurrent()) setFailure(uncertainOrder);
     } finally {
       submitting.current = null;
       setPending(undefined);
     }
   }
 
+  async function recoverOrder() {
+    if (!owner || !recoveryKey || submitting.current || getSnapshot().session.generation !== generation ||
+      getSnapshot().checkingSession) return;
+    const request = new AbortController();
+    const key = recoveryKey;
+    const isCurrent = () => !request.signal.aborted && getSnapshot().session.generation === generation && !getSnapshot().checkingSession;
+    submitting.current = request;
+    setPending("recovery");
+    setRecoveryMessage(undefined);
+    try {
+      const response = await fetch("/api/orders/recovery", {
+        cache: "no-store", headers: { "idempotency-key": key, "x-expected-customer": owner },
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]),
+      });
+      if (!isCurrent()) return;
+      if (response.status === 401) { expireSession(generation); return; }
+      if (response.status === 404) {
+        setRecoveryMessage("Zu diesem Versuch wurde noch keine Bestellvorbereitung gefunden. Prüfen Sie Ihre Angaben und versuchen Sie es erneut.");
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const value = await response.json();
+      if (!isCurrent()) return;
+      if (typeof value.orderNumber !== "string" || !isOrderNumber(value.orderNumber)) throw new Error();
+      clearOrderRecovery(owner, key);
+      setRecoveryKey(undefined);
+      router.push(`/bestellungen/${value.orderNumber}`);
+    } catch {
+      if (isCurrent()) setRecoveryMessage("Die Bestellvorbereitung konnte gerade nicht gesucht werden. Bitte versuchen Sie es erneut.");
+    } finally {
+      submitting.current = null;
+      setPending(undefined);
+    }
+  }
+
+  const recoveryControls = owner && !checkingSession && (existingOrder || recoveryKey) && (
+    <div className={panelClass}>
+      {existingOrder && <Link href={`/bestellungen/${existingOrder}`} className={cartLinkClass}>Vorhandene Bestellvorbereitung öffnen</Link>}
+      {recoveryKey && pending !== "order" && (
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void recoverOrder()}>
+          {pending === "recovery" ? "Bestellung wird gesucht …" : "Bestellvorbereitung suchen"}
+        </Button>
+      )}
+      {recoveryMessage && <p role="status">{recoveryMessage}</p>}
+    </div>
+  );
+
   if (signedOut) return <p role="status">Bitte <Link href={checkoutLoginPath} className={cartLinkClass}>melden Sie sich an</Link>, um zur Kasse zu gehen.</p>;
   if (cartError || (current && !checkout)) return (
+    <>
+    {recoveryControls}
     <div className="flex flex-wrap items-center gap-3">
       <p role="alert" className="text-destructive-text">{cartError ?? loadError}</p>
       <Button type="button" variant="outline" onClick={() => cartError ? void retry() : setAttempt(attempt + 1)}>Erneut versuchen</Button>
     </div>
+    </>
   );
-  if (!checkout) return <p role="status" className="text-muted-foreground">Kasse wird geladen …</p>;
+  if (!checkout) return <>{recoveryControls}<p role="status" className="text-muted-foreground">Kasse wird geladen …</p></>;
 
   const blocked = checkout.issues.length > 0;
   const validated = !blocked && validation?.key === validationKey(checkout, details);
   const showErrors = Object.keys(errors).some(key => separateBilling || !key.startsWith("billing."));
   return (
+    <>
+    {recoveryControls}
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.6fr)] lg:items-start">
       {checkout.cart.items.length > 0 && (
         <form method="post" noValidate onSubmit={submit} className="min-w-0 space-y-4" aria-label="Ihre Angaben" aria-busy={busy}>
@@ -270,7 +343,7 @@ function CheckoutSession() {
           }} />}
           {showErrors && <p role="alert" className="text-sm text-destructive-text">Bitte korrigieren Sie die markierten Angaben.</p>}
           {failure && <p role="alert" className="text-sm text-destructive-text">{failure}</p>}
-          {validated && <p role="status" className="text-sm text-primary">Ihre Angaben und Ihr Warenkorb wurden geprüft. Es wurde keine Bestellung aufgegeben.</p>}
+          {validated && <p role="status" className="text-sm text-primary">Ihre Angaben und Ihr Warenkorb wurden geprüft.{!recoveryKey && " Es wurde keine Bestellung aufgegeben."}</p>}
           <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={blocked || busy} className="min-h-11 w-full sm:w-auto">
               {pending === "validation" ? "Angaben werden geprüft …" : "Angaben prüfen"}
@@ -282,7 +355,7 @@ function CheckoutSession() {
             )}
           </div>
           {validated && validation?.cartVersion && (
-            <p className="text-sm text-muted-foreground">Die Vorbereitung löst keine Zahlung aus. Der Warenkorb bleibt erhalten und Artikel werden nicht reserviert.</p>
+            <p className="text-sm text-muted-foreground">Bei der Vorbereitung werden Artikel vorübergehend reserviert. Der Warenkorb bleibt erhalten. Eine Zahlung wird dadurch nicht ausgelöst.</p>
           )}
         </form>
       )}
@@ -309,6 +382,7 @@ function CheckoutSession() {
         {blocked && <Link className={cartLinkClass} href={storefrontRoutes.cart.href}>Zum Warenkorb</Link>}
       </section>
     </div>
+    </>
   );
 }
 

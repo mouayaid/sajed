@@ -6,17 +6,26 @@ using Sajed.Api.Domain;
 
 namespace Sajed.Api.Services;
 
-public sealed class ShoppingCartService(CatalogueDbContext db)
+public sealed class ShoppingCartService(CatalogueDbContext db, IInventoryClock clock)
 {
     public const long MaxSafeInteger = 9_007_199_254_740_991;
 
     public async Task<CartDto> GetAsync(string customerId, CancellationToken ct) =>
         (await GetSnapshotAsync(customerId, ct)).Cart;
 
-    internal async Task<(CartDto Cart, Dictionary<string, ProductVariant> Variants)> GetSnapshotAsync(string customerId, CancellationToken ct)
+    internal async Task<(CartDto Cart, Dictionary<string, CartVariant> Variants)> GetSnapshotAsync(string customerId, CancellationToken ct)
     {
-        var items = await db.ShoppingCartItems.AsNoTracking().Where(item => item.CustomerId == customerId).ToListAsync(ct);
-        var variants = await LoadVariantsAsync(items.Select(item => item.VariantId), ct);
+        var items = await ReadItemsAsync(customerId, ct);
+        return await GetSnapshotAsync(customerId, items, await clock.UtcNowAsync(ct), ct);
+    }
+
+    internal Task<List<ShoppingCartItem>> ReadItemsAsync(string customerId, CancellationToken ct) =>
+        db.ShoppingCartItems.AsNoTracking().Where(item => item.CustomerId == customerId).ToListAsync(ct);
+
+    internal async Task<(CartDto Cart, Dictionary<string, CartVariant> Variants)> GetSnapshotAsync(string customerId,
+        List<ShoppingCartItem> items, DateTimeOffset now, CancellationToken ct)
+    {
+        var variants = await LoadVariantsAsync(items.Select(item => item.VariantId), now, ct);
         return (Snapshot(customerId, items, variants), variants);
     }
 
@@ -30,7 +39,7 @@ public sealed class ShoppingCartService(CatalogueDbContext db)
                 throw new CartException(409, "quantity_changed", "Die Menge hat sich geändert. Bitte versuchen Sie es erneut.");
             if (!variants.TryGetValue(variantId, out var variant))
                 throw new CartException(404, "variant_not_found", "Diese Variante ist nicht verfügbar.");
-            if (AvailableStock(variant) == 0)
+            if (variant.Stock == 0)
                 throw new CartException(409, "variant_unavailable", "Dieser Artikel ist momentan nicht verfügbar.");
 
             var target = expectedQuantity is null ? (long)(item?.Quantity ?? 0) + quantity : quantity;
@@ -78,7 +87,7 @@ public sealed class ShoppingCartService(CatalogueDbContext db)
             foreach (var guestItem in guestItems)
             {
                 var variantId = guestItem.VariantId;
-                if (!variants.TryGetValue(variantId, out var variant) || AvailableStock(variant) == 0)
+                if (!variants.TryGetValue(variantId, out var variant) || variant.Stock == 0)
                 {
                     adjustments.Add(new(variantId, guestItem.Quantity, 0, "unavailable"));
                     continue;
@@ -101,7 +110,7 @@ public sealed class ShoppingCartService(CatalogueDbContext db)
     }
 
     private async Task<CartDto> MutateAsync(string customerId, IEnumerable<string> requestedVariants,
-        Func<Dictionary<string, ShoppingCartItem>, Dictionary<string, ProductVariant>, DateTimeOffset, Task<IReadOnlyList<CartAdjustment>>> change,
+        Func<Dictionary<string, ShoppingCartItem>, Dictionary<string, CartVariant>, DateTimeOffset, Task<IReadOnlyList<CartAdjustment>>> change,
         CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -116,7 +125,7 @@ public sealed class ShoppingCartService(CatalogueDbContext db)
             """).ToListAsync(ct);
         var items = await db.ShoppingCartItems.Where(item => item.CustomerId == customerId)
             .ToDictionaryAsync(item => item.VariantId, StringComparer.Ordinal, ct);
-        var variants = await LoadVariantsAsync(items.Keys.Concat(requestedVariants), ct);
+        var variants = await LoadVariantsAsync(items.Keys.Concat(requestedVariants), await clock.UtcNowAsync(ct), ct);
         var adjustments = await change(items, variants, DateTimeOffset.UtcNow);
         if (db.ChangeTracker.HasChanges())
         {
@@ -127,14 +136,15 @@ public sealed class ShoppingCartService(CatalogueDbContext db)
         return Snapshot(customerId, items.Values, variants) with { Adjustments = adjustments };
     }
 
-    private Task<Dictionary<string, ProductVariant>> LoadVariantsAsync(IEnumerable<string> variantIds, CancellationToken ct)
+    private Task<Dictionary<string, CartVariant>> LoadVariantsAsync(IEnumerable<string> variantIds, DateTimeOffset now, CancellationToken ct)
     {
         var ids = variantIds.Distinct(StringComparer.Ordinal).ToArray();
         return db.ProductVariants.AsNoTracking().Where(variant => ids.Contains(variant.Id))
             .Include(variant => variant.Product).ThenInclude(product => product.Images)
             .Include(variant => variant.Image)
             .Include(variant => variant.VariantOptions).ThenInclude(option => option.OptionValue).ThenInclude(value => value.ProductOption)
-            .AsSingleQuery().ToDictionaryAsync(variant => variant.Id, StringComparer.Ordinal, ct);
+            .AsSingleQuery().Select(variant => new CartVariant(variant, db.AvailableStock(variant.Id, variant.StockQuantity, now)))
+            .ToDictionaryAsync(variant => variant.ProductVariant.Id, StringComparer.Ordinal, ct);
     }
 
     private void SetQuantity(string customerId, Dictionary<string, ShoppingCartItem> items, string variantId, int quantity, DateTimeOffset now)
@@ -153,26 +163,25 @@ public sealed class ShoppingCartService(CatalogueDbContext db)
         db.ShoppingCartItems.Add(item);
     }
 
-    private static int AvailableStock(ProductVariant variant) => variant.IsActive && variant.Product.Status == "published" ? variant.StockQuantity : 0;
+    private static long? OrderableSubtotal(ShoppingCartItem item, CartVariant variant) =>
+        item.Quantity <= variant.Stock && variant.ProductVariant.PriceCents <= MaxSafeInteger / item.Quantity
+            ? variant.ProductVariant.PriceCents * item.Quantity : null;
 
-    private static long? OrderableSubtotal(ShoppingCartItem item, ProductVariant variant) =>
-        item.Quantity <= AvailableStock(variant) && variant.PriceCents <= MaxSafeInteger / item.Quantity
-            ? variant.PriceCents * item.Quantity : null;
-
-    private static int QuantityLimit(IEnumerable<ShoppingCartItem> items, Dictionary<string, ProductVariant> variants, ProductVariant variant)
+    private static int QuantityLimit(IEnumerable<ShoppingCartItem> items, Dictionary<string, CartVariant> variants, CartVariant variant)
     {
-        if (variant.PriceCents == 0) return AvailableStock(variant);
+        var price = variant.ProductVariant.PriceCents;
+        if (price == 0) return variant.Stock;
         var budget = MaxSafeInteger;
         foreach (var item in items)
         {
-            if (item.VariantId == variant.Id || !variants.TryGetValue(item.VariantId, out var other)) continue;
+            if (item.VariantId == variant.ProductVariant.Id || !variants.TryGetValue(item.VariantId, out var other)) continue;
             budget -= OrderableSubtotal(item, other) ?? 0;
             if (budget <= 0) return 0;
         }
-        return (int)Math.Min(AvailableStock(variant), budget / variant.PriceCents);
+        return (int)Math.Min(variant.Stock, budget / price);
     }
 
-    private static CartDto Snapshot(string customerId, IEnumerable<ShoppingCartItem> items, Dictionary<string, ProductVariant> variants)
+    private static CartDto Snapshot(string customerId, IEnumerable<ShoppingCartItem> items, Dictionary<string, CartVariant> variants)
     {
         long quantity = 0;
         long subtotal = 0;
@@ -180,17 +189,18 @@ public sealed class ShoppingCartService(CatalogueDbContext db)
         foreach (var item in items.OrderBy(item => item.CreatedAt).ThenBy(item => item.VariantId, StringComparer.Ordinal))
         {
             quantity += item.Quantity;
-            if (!variants.TryGetValue(item.VariantId, out var variant))
+            if (!variants.TryGetValue(item.VariantId, out var entry))
             {
                 lines.Add(new(item.VariantId, item.Quantity, null, "Artikel nicht verfügbar", null, [], null, null, 0, "unavailable"));
                 continue;
             }
-            var stock = AvailableStock(variant);
+            var variant = entry.ProductVariant;
+            var stock = entry.Stock;
             var published = variant.Product.Status == "published";
             var image = variant.Image ?? variant.Product.Images.OrderByDescending(image => image.IsPrimary).ThenBy(image => image.DisplayOrder).FirstOrDefault();
             var options = variant.VariantOptions.OrderBy(option => option.OptionValue.ProductOption.DisplayOrder)
                 .Select(option => new CartOption(option.OptionValue.ProductOption.Name, option.OptionValue.Label)).ToArray();
-            var cost = OrderableSubtotal(item, variant);
+            var cost = OrderableSubtotal(item, entry);
             if (cost > MaxSafeInteger - subtotal) cost = null;
             var availability = !published || !variant.IsActive ? "unavailable" : stock == 0 ? "out-of-stock" :
                 item.Quantity > stock ? "quantity-reduced" : cost is null ? "price-limit" : "available";
@@ -201,6 +211,11 @@ public sealed class ShoppingCartService(CatalogueDbContext db)
         }
         return new(customerId, lines, quantity, subtotal, []);
     }
+}
+
+internal sealed record CartVariant(ProductVariant ProductVariant, int Available)
+{
+    internal int Stock => ProductVariant.IsActive && ProductVariant.Product.Status == "published" ? Available : 0;
 }
 
 public sealed record CartDto(string CustomerId, IReadOnlyList<CartLine> Items, long Quantity, long SubtotalCents,
