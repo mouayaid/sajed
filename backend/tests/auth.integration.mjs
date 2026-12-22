@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { cartChecks } from './cart.integration.mjs';
 import { checkoutChecks } from './checkout.integration.mjs';
 import { orderChecks } from './orders.integration.mjs';
+import { reservationChecks } from './reservations.integration.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const api = join(root, 'backend/src/Sajed.Api/bin/Debug/net10.0/Sajed.Api.dll');
@@ -24,7 +25,10 @@ const browserOnly = process.argv.includes('--chromium');
 const cartOnly = process.argv.includes('--cart');
 const checkoutOnly = process.argv.includes('--checkout');
 const ordersOnly = process.argv.includes('--orders');
+const reservationsOnly = process.argv.includes('--reservations');
 const allChromium = browserOnly && process.argv.includes('--all');
+const chromiumWorkers = process.env.SAJED_CHROMIUM_WORKERS ?? (allChromium ? '2' : '1');
+if (browserOnly && !/^[1-8]$/.test(chromiumWorkers)) throw new Error('SAJED_CHROMIUM_WORKERS must be an integer from 1 to 8.');
 
 function docker(args, input) {
   const result = spawnSync('docker', args, { encoding: 'utf8', input });
@@ -90,7 +94,7 @@ class Client {
       assert.ok(cache?.includes('private') && cache.includes('no-store'), `${method} /api/${route} (${status}) must be private and no-store`);
     }
     const json = response.headers.get('content-type')?.includes('json');
-    return { cookies, status: response.status, body: body && json ? JSON.parse(body) : body || null };
+    return { cookies, headers: response.headers, status: response.status, body: body && json ? JSON.parse(body) : body || null };
   }
 
   async csrf() {
@@ -198,8 +202,9 @@ async function main() {
   const origin = `http://127.0.0.1:${await freePort()}`;
   const contentRoot = await mkdtemp(join(tmpdir(), 'sajed-auth-test-'));
   const mailDir = join(contentRoot, 'dev-mail');
-  let apiRun;
-  const server = {
+  function makeServer(address) {
+    let apiRun;
+    return {
     async start(adminEmail = '', adminPassword = password, expectedFailure) {
       assert.ok(!apiRun, 'Stop the running test API before starting another instance');
       const env = {
@@ -209,7 +214,7 @@ async function main() {
         ConnectionStrings__Catalogue: `Host=127.0.0.1;Port=${mappedPort};Database=sajed;Username=sajed;Password=${process.env.SAJED_AUTH_TEST_DB_PASSWORD ?? 'sajed_dev_only'}`,
         SAJED_ADMIN_EMAIL: adminEmail, SAJED_ADMIN_PASSWORD: adminPassword,
       };
-      apiRun = run('dotnet', [api, '--urls', origin, '--contentRoot', contentRoot], { env });
+      apiRun = run('dotnet', [api, '--urls', address, '--contentRoot', contentRoot], { env });
       let output = '';
       apiRun.child.stdout.on('data', chunk => { output += chunk; });
       apiRun.child.stderr.on('data', chunk => { output += chunk; });
@@ -221,7 +226,7 @@ async function main() {
           assert.ok(expectedFailure && outcome.code !== 0 && output.includes(expectedFailure), `API exited during startup (${outcome.code}):\n${output}`);
           return;
         }
-        const response = await fetch(`${origin}/api/auth/me`, { signal: AbortSignal.timeout(1000) }).catch(() => null);
+        const response = await fetch(`${address}/api/auth/me`, { signal: AbortSignal.timeout(1000) }).catch(() => null);
         if (response?.status === 401) {
           assert.ok(!expectedFailure, 'API started despite an administrator provisioning collision');
           return;
@@ -235,16 +240,20 @@ async function main() {
       await apiRun.done;
       apiRun = undefined;
     },
-  };
+    };
+  }
+  const server = makeServer(origin);
+  const peerOrigin = reservationsOnly && !browserOnly ? `http://127.0.0.1:${await freePort()}` : null;
+  const peer = peerOrigin && makeServer(peerOrigin);
 
   let ownsFixtures = false;
   try {
     assert.equal(sql(`SELECT count(*) FROM "AspNetUsers" WHERE "Email" IN (${fixtures.map(value => `'${value}'`).join(', ')});`), '0');
     ownsFixtures = true;
-    const context = { Client, email, mailDir, origin, readToken, server, sql, fixtureId, password };
+    const context = { Client, email, mailDir, origin, readToken, server, sql, fixtureId, password, peer, peerOrigin, container };
     async function runBrowser(specs) {
       const browserRun = run(process.execPath, [join(frontend, 'node_modules/@playwright/test/cli.js'), 'test',
-        '--project=chromium', allChromium ? '--workers=2' : '--workers=1', '--retries=0', '--reporter=list', ...specs], {
+        '--project=chromium', `--workers=${chromiumWorkers}`, '--retries=0', '--reporter=list', ...specs], {
         cwd: frontend, stdio: 'inherit', env: {
           ...process.env, E2E_PORT: process.env.E2E_PORT ?? String(await freePort()),
           SAJED_API_URL: origin, SAJED_CATALOGUE_API_URL: `${origin}/api/catalogue`,
@@ -260,6 +269,10 @@ async function main() {
     }
     if (allChromium) {
       await checkoutChecks(context, () => orderChecks(context, () => runBrowser([]), true));
+    } else if (reservationsOnly && !browserOnly) {
+      await reservationChecks(context);
+    } else if (reservationsOnly) {
+      await orderChecks(context, () => runBrowser(['orders.spec.ts']));
     } else if (ordersOnly) {
       await orderChecks(context, browserOnly ? () => runBrowser(['orders.spec.ts']) : undefined);
     } else if (checkoutOnly) {
@@ -274,6 +287,7 @@ async function main() {
     }
   } finally {
     try {
+      await peer?.stop();
       await server.stop();
       if (ownsFixtures) sql(`DELETE FROM "AspNetUsers" WHERE "Email" IN (${fixtures.map(value => `'${value}'`).join(', ')});`);
     } finally {

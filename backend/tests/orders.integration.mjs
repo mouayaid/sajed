@@ -6,6 +6,10 @@ const delivery = {
   addressLine2: '', postalCode: '01067', city: 'Dresden', country: 'DE',
 };
 const details = { email: 'orders@example.test', delivery };
+const snapshot = value => {
+  const { serverTime: _serverTime, ...reservation } = value.reservation;
+  return { ...value, reservation };
+};
 
 export async function orderChecks({ Client, email, mailDir, origin, readToken, server, sql, fixtureId, password }, runBrowser, apiRunning = false) {
   const product = `order-product-${fixtureId}`;
@@ -43,6 +47,7 @@ export async function orderChecks({ Client, email, mailDir, origin, readToken, s
   try {
     if (runBrowser) {
       await add(a, 'var_0801', 2);
+      await add(b, 'var_0801', 1);
       await runBrowser();
       return;
     }
@@ -113,8 +118,8 @@ export async function orderChecks({ Client, email, mailDir, origin, readToken, s
     }
     const outcomes = await Promise.all([place(a, key, submitted, [200, 201]), place(a, key, submitted, [200, 201])]);
     assert.deepEqual(outcomes.map(value => value.status).sort(), [200, 201]);
-    const summary = outcomes[0].body;
-    assert.deepEqual(outcomes[1].body, summary);
+    let summary = outcomes[0].body;
+    assert.deepEqual(snapshot(outcomes[1].body), snapshot(summary));
     assert.equal(count(), '1');
     assert.match(summary.orderNumber, /^SAJED-[0-9A-F]{20}$/);
     assert.equal(summary.status, 'pending_payment');
@@ -127,9 +132,16 @@ export async function orderChecks({ Client, email, mailDir, origin, readToken, s
       unitPriceCents: 350, quantity: 2, subtotalCents: 700 }]);
     assert.equal((await place(a, key, { ...accepted, email: 'changed@example.test' }, 409)).body.code, 'idempotency_conflict');
     assert.equal((await place(a, key, { ...accepted, billing: { ...delivery, city: 'Berlin' } }, 409)).body.code, 'idempotency_conflict');
-    assert.deepEqual((await place(a, key, { ...accepted, email: ` ${details.email} ` }, 200)).body, summary);
+    assert.deepEqual(snapshot((await place(a, key, { ...accepted, email: ` ${details.email} ` }, 200)).body), snapshot(summary));
     console.log('PASS: atomic rollback, concurrent duplicate creation and normalized idempotency conflicts');
 
+    const active = await place(a, randomUUID(), accepted, 409);
+    assert.equal(active.body.code, 'active_order');
+    assert.equal(active.body.orderNumber, summary.orderNumber);
+    const cancel = (user, number) => user.client.request(`orders/${number}/cancel`, 200, { token: user.token, method: 'POST' });
+    summary = (await cancel(a, summary.orderNumber)).body;
+    assert.equal(summary.status, 'cancelled');
+    assert.equal(summary.reservation.status, 'released');
     const retryKey = randomUUID();
     const distinctBilling = { ...delivery, city: 'Berlin', postalCode: '10115' };
     const retryBody = { ...accepted, billing: distinctBilling };
@@ -159,16 +171,19 @@ export async function orderChecks({ Client, email, mailDir, origin, readToken, s
 
     sql(`UPDATE "ProductVariants" SET "PriceCents" = 999, "Sku" = '${variant}-changed' WHERE "Id" = '${variant}';
       UPDATE "Products" SET "Name" = 'Neuer Name', "Status" = 'draft' WHERE "Id" = '${product}';`);
-    assert.deepEqual((await a.client.request(`orders/${summary.orderNumber}`, 200)).body, summary);
-    assert.deepEqual((await place(a, key, accepted, 200)).body, summary);
+    assert.deepEqual(snapshot((await a.client.request(`orders/${summary.orderNumber}`, 200)).body), snapshot(summary));
+    assert.deepEqual(snapshot((await place(a, key, accepted, 200)).body), snapshot(summary));
+    await cancel(a, retried.orderNumber);
+    await cancel(b, bSummary.orderNumber);
     sql(`BEGIN;
       DELETE FROM "ShoppingCartItems" WHERE "VariantId" = '${variant}' AND ${ownerFilter};
       DELETE FROM "Products" WHERE "Id" = '${product}';
       COMMIT;`);
-    assert.deepEqual((await a.client.request(`orders/${summary.orderNumber}`, 200)).body, summary);
+    assert.deepEqual(snapshot((await a.client.request(`orders/${summary.orderNumber}`, 200)).body), snapshot(summary));
     console.log('PASS: historical snapshots and replay remain stable after catalogue changes');
   } finally {
     sql(`BEGIN;
+      DELETE FROM "InventoryReservations" WHERE "OrderId" IN (SELECT "Id" FROM "Orders" WHERE ${ownerFilter});
       DELETE FROM "Orders" WHERE ${ownerFilter};
       DELETE FROM "ShoppingCartItems" WHERE "VariantId" = '${variant}' AND ${ownerFilter};
       DELETE FROM "Products" WHERE "Id" = '${product}';

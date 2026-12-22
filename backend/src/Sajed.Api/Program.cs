@@ -54,6 +54,12 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdent
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<ShoppingCartService>();
 builder.Services.AddScoped<OrderService>();
+builder.Services.AddScoped<IInventoryClock, InventoryClock>();
+builder.Services.AddOptions<InventoryOptions>().BindConfiguration("Inventory")
+    .Validate(options => options.ReservationMinutes is >= 1 and <= 120, "Inventory:ReservationMinutes must be between 1 and 120.")
+    .Validate(options => options.ExpirySweepSeconds is >= 1 and <= 300, "Inventory:ExpirySweepSeconds must be between 1 and 300.")
+    .ValidateOnStart();
+builder.Services.AddHostedService<ReservationExpiryWorker>();
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, ".keys")));
 if (builder.Environment.IsDevelopment())
@@ -73,6 +79,8 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+// Validate before startup can migrate or seed the database.
+_ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<InventoryOptions>>().Value;
 
 if (!app.Environment.IsDevelopment())
     throw new InvalidOperationException("Ein Produktions-E-Mail-Anbieter muss konfiguriert werden; der Development-Dateiversand ist außerhalb von Development deaktiviert.");

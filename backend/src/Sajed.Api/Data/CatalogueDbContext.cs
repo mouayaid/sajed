@@ -20,11 +20,17 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
     public DbSet<ShoppingCartMerge> ShoppingCartMerges => Set<ShoppingCartMerge>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<InventoryReservation> InventoryReservations => Set<InventoryReservation>();
+
+    public int AvailableStock(string variantId, int physicalStock, DateTimeOffset now) =>
+        throw new NotSupportedException("Inventory availability is calculated in PostgreSQL.");
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
         OrderMapping.Configure(model);
+        model.HasDbFunction(typeof(CatalogueDbContext).GetMethod(nameof(AvailableStock))!)
+            .HasName("sajed_available_stock");
         model.Entity<ApplicationUser>()
             .HasIndex(user => user.NormalizedEmail)
             .IsUnique()

@@ -237,10 +237,12 @@ export function createMockCatalogService(
 }
 
 /** Explicit server-side REST adapter. A configured API is authoritative; fetch failures are surfaced. */
-export function createApiCatalogService(baseUrl: string): CatalogService {
+export function createApiCatalogService(baseUrl: string, cachePublic = true): CatalogService {
   const root = baseUrl.replace(/\/$/, "");
   async function request<T>(path: string): Promise<T> {
-    const response = await fetch(`${root}${path}`, { cache: "force-cache", next: { revalidate: 60 } });
+    const response = await fetch(`${root}${path}`, cachePublic
+      ? { cache: "force-cache", next: { revalidate: 60 } }
+      : { cache: "no-store" });
     if (!response.ok) throw new Error(`Catalogue API request failed (${response.status}).`);
     return response.json() as Promise<T>;
   }

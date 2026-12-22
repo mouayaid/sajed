@@ -15,10 +15,12 @@ public sealed class OrdersController(OrderService orders) : ControllerBase
     [HttpPost]
     [RequestSizeLimit(8192)]
     public async Task<IActionResult> Create([FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
+        [FromHeader(Name = "X-Expected-Customer")] string? expectedCustomer,
         CreateOrderRequest request, CancellationToken ct)
     {
         var customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(customerId)) return Unauthorized();
+        if (expectedCustomer is not null && expectedCustomer != customerId) return NotFound();
         if (!Guid.TryParseExact(idempotencyKey, "D", out var key) || key == Guid.Empty)
             return BadRequest(new { code = "invalid_idempotency_key", message = "Der Schlüssel für diese Anfrage ist ungültig." });
         if (request.CartVersion is not { Length: 64 } version || !version.All(Uri.IsHexDigit))
@@ -34,7 +36,7 @@ public sealed class OrdersController(OrderService orders) : ControllerBase
         }
         catch (OrderConflict error)
         {
-            return Conflict(new { code = error.Code, message = error.Message, issues = error.Issues });
+            return Conflict(new { code = error.Code, message = error.Message, issues = error.Issues, orderNumber = error.OrderNumber });
         }
     }
 
@@ -46,6 +48,30 @@ public sealed class OrdersController(OrderService orders) : ControllerBase
         if (string.IsNullOrEmpty(customerId)) return Unauthorized();
         if (orderNumber.Length != 26 || (expectedCustomer is not null && expectedCustomer != customerId)) return NotFound();
         var order = await orders.GetAsync(customerId, orderNumber, ct);
+        return order is null ? NotFound() : Ok(order);
+    }
+
+    [HttpGet("recovery")]
+    public async Task<IActionResult> Recover([FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
+        [FromHeader(Name = "X-Expected-Customer")] string? expectedCustomer, CancellationToken ct)
+    {
+        var customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(customerId)) return Unauthorized();
+        if (expectedCustomer is not null && expectedCustomer != customerId) return NotFound();
+        if (!Guid.TryParseExact(idempotencyKey, "D", out var key) || key == Guid.Empty) return BadRequest();
+        var order = await orders.RecoverAsync(customerId, key, ct);
+        return order is null ? NotFound() : Ok(order);
+    }
+
+    [HttpPost("{orderNumber}/cancel")]
+    [RequestSizeLimit(1024)]
+    public async Task<IActionResult> Cancel(string orderNumber, [FromHeader(Name = "X-Expected-Customer")] string? expectedCustomer,
+        CancellationToken ct)
+    {
+        var customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(customerId)) return Unauthorized();
+        if (orderNumber.Length != 26 || (expectedCustomer is not null && expectedCustomer != customerId)) return NotFound();
+        var order = await orders.CancelAsync(customerId, orderNumber, ct);
         return order is null ? NotFound() : Ok(order);
     }
 }

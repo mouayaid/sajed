@@ -1,12 +1,14 @@
+using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sajed.Api.Data;
+using Sajed.Api.Services;
 
 namespace Sajed.Api.Controllers;
 
 [ApiController]
 [Route("api/catalogue")]
-public sealed class CatalogueController(CatalogueDbContext db) : ControllerBase
+public sealed class CatalogueController(CatalogueDbContext db, IInventoryClock clock) : ControllerBase
 {
     [HttpGet("categories")]
     public async Task<ActionResult<IReadOnlyList<CategoryDto>>> Categories(CancellationToken cancellationToken)
@@ -27,6 +29,9 @@ public sealed class CatalogueController(CatalogueDbContext db) : ControllerBase
         if (page < 1 || page > 1_000_000 || pageSize is < 1 or > 100) return BadRequest("page and pageSize are out of range.");
         if (q is { Length: > 200 }) return BadRequest("q is too long.");
         if (availability is not null && availability is not ("unavailable" or "out-of-stock" or "low-stock" or "in-stock")) return BadRequest("availability is invalid.");
+        if (minPriceCents is < 0 || maxPriceCents is < 0 || minPriceCents > maxPriceCents) return BadRequest("price bounds are invalid.");
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        var now = await clock.UtcNowAsync(cancellationToken);
         var query = VisibleProducts();
         if (featuredOnly) query = query.Where(x => x.IsFeatured);
         var categories = category?.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
@@ -44,19 +49,19 @@ public sealed class CatalogueController(CatalogueDbContext db) : ControllerBase
                 x.ShortDescription.ToLower().Replace("ä", "ae").Replace("ö", "oe").Replace("ü", "ue").Replace("ß", "ss").Contains(equivalent) ||
                 x.Description.ToLower().Replace("ä", "ae").Replace("ö", "oe").Replace("ü", "ue").Replace("ß", "ss").Contains(equivalent));
         }
-        if (minPriceCents is < 0 || maxPriceCents is < 0 || minPriceCents > maxPriceCents) return BadRequest("price bounds are invalid.");
         if (minPriceCents is not null || maxPriceCents is not null)
             query = query.Where(x => x.Variants.Any(v => v.IsActive && (minPriceCents == null || v.PriceCents >= minPriceCents) && (maxPriceCents == null || v.PriceCents <= maxPriceCents)));
-        if (inStockOnly) query = query.Where(x => x.Variants.Any(v => v.IsActive && v.StockQuantity > 0));
+        if (inStockOnly) query = query.Where(x => x.Variants.Any(v => v.IsActive && db.AvailableStock(v.Id, v.StockQuantity, now) > 0));
         if (availability is not null)
         {
             var active = query.Where(x => x.Variants.Any(v => v.IsActive));
             query = availability switch
             {
                 "unavailable" => query.Where(x => !x.Variants.Any(v => v.IsActive)),
-                "out-of-stock" => active.Where(x => x.Variants.Where(v => v.IsActive).Sum(v => v.StockQuantity) == 0),
-                "low-stock" => active.Where(x => x.Variants.Where(v => v.IsActive).Sum(v => v.StockQuantity) > 0 && x.Variants.Where(v => v.IsActive).Sum(v => v.StockQuantity) <= 5),
-                _ => active.Where(x => x.Variants.Where(v => v.IsActive).Sum(v => v.StockQuantity) > 5),
+                "out-of-stock" => active.Where(x => x.Variants.Where(v => v.IsActive).Sum(v => (long)db.AvailableStock(v.Id, v.StockQuantity, now)) == 0),
+                "low-stock" => active.Where(x => x.Variants.Where(v => v.IsActive).Sum(v => (long)db.AvailableStock(v.Id, v.StockQuantity, now)) > 0 &&
+                    x.Variants.Where(v => v.IsActive).Sum(v => (long)db.AvailableStock(v.Id, v.StockQuantity, now)) <= 5),
+                _ => active.Where(x => x.Variants.Where(v => v.IsActive).Sum(v => (long)db.AvailableStock(v.Id, v.StockQuantity, now)) > 5),
             };
         }
         var termForScore = q?.Trim().ToLowerInvariant().Replace("\u00e4", "ae").Replace("\u00f6", "oe").Replace("\u00fc", "ue").Replace("\u00df", "ss") ?? "";
@@ -74,26 +79,41 @@ public sealed class CatalogueController(CatalogueDbContext db) : ControllerBase
         var products = await query.Include(x => x.ProductCategories).ThenInclude(pc => pc.Category).Include(x => x.Images)
             .Include(x => x.Attributes).Include(x => x.Options).ThenInclude(o => o.Values).Include(x => x.Variants).ThenInclude(v => v.VariantOptions)
             .Skip(checked((page - 1) * pageSize)).Take(pageSize).ToListAsync(cancellationToken);
-        return Ok(new ProductPageDto(products.Select(Map).ToArray(), page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize)));
+        var stocks = await ReadStocksAsync(products, now, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Ok(new ProductPageDto(products.Select(product => Map(product, stocks)).ToArray(), page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize)));
     }
 
     [HttpGet("products/{slug}")]
     public async Task<ActionResult<ProductDto>> Product(string slug, CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        var now = await clock.UtcNowAsync(cancellationToken);
         var product = await VisibleProducts().Where(x => x.Slug == slug).Include(x => x.ProductCategories).ThenInclude(pc => pc.Category).Include(x => x.Images)
             .Include(x => x.Attributes).Include(x => x.Options).ThenInclude(o => o.Values).Include(x => x.Variants).ThenInclude(v => v.VariantOptions)
             .SingleOrDefaultAsync(cancellationToken);
-        return product is null ? NotFound() : Ok(Map(product));
+        if (product is null) return NotFound();
+        var stocks = await ReadStocksAsync([product], now, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Ok(Map(product, stocks));
     }
 
     private IQueryable<Domain.Product> VisibleProducts() => db.Products.AsNoTracking().Where(x => x.Status == "published");
 
-    private static ProductDto Map(Domain.Product product) => new(product.Id, product.Name, product.Slug, product.ShortDescription, product.Description,
+    private Task<Dictionary<string, int>> ReadStocksAsync(IEnumerable<Domain.Product> products, DateTimeOffset now, CancellationToken ct)
+    {
+        var ids = products.Select(product => product.Id).ToArray();
+        return db.ProductVariants.Where(variant => ids.Contains(variant.ProductId))
+            .Select(variant => new { variant.Id, Stock = db.AvailableStock(variant.Id, variant.StockQuantity, now) })
+            .ToDictionaryAsync(variant => variant.Id, variant => variant.Stock, ct);
+    }
+
+    private static ProductDto Map(Domain.Product product, Dictionary<string, int> stocks) => new(product.Id, product.Name, product.Slug, product.ShortDescription, product.Description,
         product.ProductCategories.Where(pc => pc.Category.IsActive).Select(pc => pc.CategoryId).ToArray(),
         product.Images.OrderBy(i => i.DisplayOrder).Select(i => new ImageDto(i.Id, i.Src, i.Alt, i.DisplayOrder, i.IsPrimary)).ToArray(),
         product.Attributes.OrderBy(a => a.Id).Select(a => new AttributeDto(a.Name, a.Value)).ToArray(),
         product.Options.OrderBy(o => o.DisplayOrder).Select(o => new OptionDto(o.Id, o.Name, o.Values.OrderBy(v => v.DisplayOrder).Select(v => new OptionValueDto(v.Id, v.Label)).ToArray())).ToArray(),
-        product.Variants.Select(v => new VariantDto(v.Id, v.Sku, v.PriceCents, v.ComparisonPriceCents, v.StockQuantity, v.IsActive, v.IsDefault, v.ImageId,
+        product.Variants.Select(v => new VariantDto(v.Id, v.Sku, v.PriceCents, v.ComparisonPriceCents, v.IsActive ? stocks[v.Id] : 0, v.IsActive, v.IsDefault, v.ImageId,
             v.VariantOptions.ToDictionary(vo => vo.ProductOptionId, vo => vo.OptionValueId))).ToArray(), product.Status, product.IsFeatured, product.CreatedAt, product.UpdatedAt);
 }
 
